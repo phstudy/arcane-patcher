@@ -1,4 +1,41 @@
 {
+ "assets": {
+  "unity_services": {
+   "files": {
+    "assets/bin/Data/globalgamemanagers": [
+     {
+      "length": 1,
+      "new": "00",
+      "note": "Unity services off",
+      "offset": 467160,
+      "original_sha256": "4bf5122f344554c53bde2ebb8cd2b7e3d1600ad631c385a5d7cce23c7785459a"
+     },
+     {
+      "length": 1,
+      "new": "00",
+      "note": "Unity services off",
+      "offset": 467380,
+      "original_sha256": "4bf5122f344554c53bde2ebb8cd2b7e3d1600ad631c385a5d7cce23c7785459a"
+     },
+     {
+      "length": 1,
+      "new": "00",
+      "note": "Unity services off",
+      "offset": 467392,
+      "original_sha256": "4bf5122f344554c53bde2ebb8cd2b7e3d1600ad631c385a5d7cce23c7785459a"
+     },
+     {
+      "length": 1,
+      "new": "00",
+      "note": "Unity services off",
+      "offset": 467394,
+      "original_sha256": "4bf5122f344554c53bde2ebb8cd2b7e3d1600ad631c385a5d7cce23c7785459a"
+     }
+    ]
+   },
+   "title": "Unity's analytics and crash reports off (player settings)"
+  }
+ },
  "build_id": "7dfd46f8a9cae37af48aebbf281180a7a82a5ecf",
  "client": "v29.0 build 1587910",
  "dex": {
@@ -915,9 +952,4319 @@
     ]
    },
    "title": "consent dialog not shown (recorded: no personalised ads; no age or terms answered)"
+  },
+  "third_party": {
+   "code": {
+    "classes.dex": {
+     "insert": [
+      {
+       "after": false,
+       "at": 33,
+       "code_off": 5497264,
+       "length": 3,
+       "note": "url check before java.net.URL.openConnection",
+       "original_sha256": "fd7a52ed46bb3870647a9475cba28f73367fa92a203f9cc0d8c6a4168e8a73d7",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->url(Ljava/net/URL;)V"
+       ],
+       "units": "770100000500"
+      },
+      {
+       "after": false,
+       "at": 10,
+       "code_off": 5498056,
+       "length": 3,
+       "note": "url check before java.net.URL.openConnection",
+       "original_sha256": "b0f1d44842a909c6a8ca21acaacb21dcf51c2891b211f4a269204e64ae78f1bc",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->url(Ljava/net/URL;)V"
+       ],
+       "units": "770100000300"
+      },
+      {
+       "after": true,
+       "at": 57,
+       "code_off": 5508072,
+       "length": 3,
+       "note": "webView check after android.webkit.WebView.<init>",
+       "original_sha256": "834906710caf140245b29422c707cea3f05ac7a25e4c6c253ebdbc400fd1b998",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->webView(Ljava/lang/Object;)V"
+       ],
+       "units": "770100000000"
+      },
+      {
+       "after": false,
+       "at": 125,
+       "code_off": 5508072,
+       "length": 3,
+       "note": "web check before android.webkit.WebView.loadDataWithBaseURL",
+       "original_sha256": "5820b82b6b8dd104468510286e7f603f1f98b3db1fa9d7c81526d3f0824a6ef4",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->web(Ljava/lang/Object;Ljava/lang/String;)V"
+       ],
+       "units": "770200000300"
+      },
+      {
+       "after": true,
+       "at": 103,
+       "code_off": 6211148,
+       "length": 3,
+       "note": "webView check after android.webkit.WebView.<init>",
+       "original_sha256": "92b8a47ef603000dd79630e58bc47f8a85f4a010c13202f6bd3cdfe84beb36b0",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->webView(Ljava/lang/Object;)V"
+       ],
+       "units": "770100000400"
+      },
+      {
+       "after": false,
+       "at": 4,
+       "code_off": 6874148,
+       "length": 3,
+       "note": "url check before java.net.URL.openConnection",
+       "original_sha256": "fd7a52ed46bb3870647a9475cba28f73367fa92a203f9cc0d8c6a4168e8a73d7",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->url(Ljava/net/URL;)V"
+       ],
+       "units": "770100000500"
+      },
+      {
+       "after": false,
+       "at": 22,
+       "code_off": 6902564,
+       "length": 3,
+       "note": "web check before android.webkit.WebView.loadUrl",
+       "original_sha256": "80f5865e9eebed2c2d8a50f8d55630ed524fb2875fafc4c1c577cc985a8d5400",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->web(Ljava/lang/Object;Ljava/lang/String;)V"
+       ],
+       "units": "770200000200"
+      },
+      {
+       "after": false,
+       "at": 4,
+       "code_off": 6906864,
+       "length": 3,
+       "note": "web check before android.webkit.WebView.loadUrl",
+       "original_sha256": "61eb74576d3db36e3706339e0179214cb8d44e3aea6567ecc9f6569119971dd4",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->web(Ljava/lang/Object;Ljava/lang/String;)V"
+       ],
+       "units": "770200000000"
+      },
+      {
+       "after": false,
+       "at": 30,
+       "code_off": 6907440,
+       "length": 3,
+       "note": "web check before android.webkit.WebView.loadUrl",
+       "original_sha256": "814863d08818b89935d709730390911b56c6046b26abf49a4d95390d9160181a",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->web(Ljava/lang/Object;Ljava/lang/String;)V"
+       ],
+       "units": "770200000400"
+      },
+      {
+       "after": false,
+       "at": 25,
+       "code_off": 6907720,
+       "length": 3,
+       "note": "web check before android.webkit.WebView.loadUrl",
+       "original_sha256": "6982955f3aa52ad302eae820e009661532bb81a6784ce3fb25d7598d18bfdc6d",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->web(Ljava/lang/Object;Ljava/lang/String;)V"
+       ],
+       "units": "770200000300"
+      },
+      {
+       "after": false,
+       "at": 35,
+       "code_off": 6914712,
+       "length": 3,
+       "note": "url check before java.net.URL.openStream",
+       "original_sha256": "cbcfd0d664683872b4de0f4b4793a5b0079cef6f1d88488e93a9113707cd5710",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->url(Ljava/net/URL;)V"
+       ],
+       "units": "770100000000"
+      },
+      {
+       "after": true,
+       "at": 34,
+       "code_off": 6985032,
+       "length": 3,
+       "note": "webView check after android.webkit.WebView.<init>",
+       "original_sha256": "b14291764cf33b4b58f462209f2a08d9463e359f40b393cbe4f8319ea6a21116",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->webView(Ljava/lang/Object;)V"
+       ],
+       "units": "770100000100"
+      },
+      {
+       "after": true,
+       "at": 41,
+       "code_off": 6985032,
+       "length": 3,
+       "note": "webView check after android.webkit.WebView.<init>",
+       "original_sha256": "b14291764cf33b4b58f462209f2a08d9463e359f40b393cbe4f8319ea6a21116",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->webView(Ljava/lang/Object;)V"
+       ],
+       "units": "770100000100"
+      },
+      {
+       "after": true,
+       "at": 8,
+       "code_off": 7048152,
+       "length": 3,
+       "note": "webView check after android.webkit.WebView.<init>",
+       "original_sha256": "b14291764cf33b4b58f462209f2a08d9463e359f40b393cbe4f8319ea6a21116",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->webView(Ljava/lang/Object;)V"
+       ],
+       "units": "770100000100"
+      },
+      {
+       "after": false,
+       "at": 18,
+       "code_off": 7170104,
+       "length": 3,
+       "note": "url check before java.net.URL.openConnection",
+       "original_sha256": "b0f1d44842a909c6a8ca21acaacb21dcf51c2891b211f4a269204e64ae78f1bc",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->url(Ljava/net/URL;)V"
+       ],
+       "units": "770100000300"
+      },
+      {
+       "after": false,
+       "at": 96,
+       "code_off": 7173720,
+       "length": 3,
+       "note": "web check before android.webkit.WebView.loadUrl",
+       "original_sha256": "f4ab76adebe54fbaea6e3bd88fdf25f982b357acac6d738280c9726eb31b0992",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->web(Ljava/lang/Object;Ljava/lang/String;)V"
+       ],
+       "units": "770200000600"
+      },
+      {
+       "after": false,
+       "at": 47,
+       "code_off": 7183968,
+       "length": 3,
+       "note": "url check before java.net.URL.openConnection",
+       "original_sha256": "e54e11de0ec7dada850aa948168967d437059f0fb986f04c2d77909026fab59f",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->url(Ljava/net/URL;)V"
+       ],
+       "units": "770100000100"
+      },
+      {
+       "after": false,
+       "at": 71,
+       "code_off": 7184552,
+       "length": 3,
+       "note": "url check before java.net.URL.openConnection",
+       "original_sha256": "a62e7546b1648596e67353cc99e446a825b6036626b3577acfc6208725ea24b3",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->url(Ljava/net/URL;)V"
+       ],
+       "units": "770100000000"
+      },
+      {
+       "after": false,
+       "at": 75,
+       "code_off": 7327640,
+       "length": 3,
+       "note": "url check before java.net.URL.openConnection",
+       "original_sha256": "a62e7546b1648596e67353cc99e446a825b6036626b3577acfc6208725ea24b3",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->url(Ljava/net/URL;)V"
+       ],
+       "units": "770100000000"
+      },
+      {
+       "after": false,
+       "at": 35,
+       "code_off": 7368080,
+       "length": 3,
+       "note": "url check before java.net.URL.openStream",
+       "original_sha256": "cbcfd0d664683872b4de0f4b4793a5b0079cef6f1d88488e93a9113707cd5710",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->url(Ljava/net/URL;)V"
+       ],
+       "units": "770100000000"
+      },
+      {
+       "after": true,
+       "at": 40,
+       "code_off": 7481220,
+       "length": 3,
+       "note": "webView check after android.webkit.WebView.<init>",
+       "original_sha256": "5cd42326891e822100985856f8027b89dbfa855cef35c3887509b6bbea087c00",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->webView(Ljava/lang/Object;)V"
+       ],
+       "units": "770100000700"
+      },
+      {
+       "after": false,
+       "at": 83,
+       "code_off": 7481220,
+       "length": 3,
+       "note": "web check before android.webkit.WebView.loadUrl",
+       "original_sha256": "a3d8e5636f655443e7549075eec360d467dffec9158962046626f780f485b9c3",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->web(Ljava/lang/Object;Ljava/lang/String;)V"
+       ],
+       "units": "71200000b700"
+      },
+      {
+       "after": false,
+       "at": 246,
+       "code_off": 7507576,
+       "length": 3,
+       "note": "web check before android.webkit.WebView.loadUrl",
+       "original_sha256": "546297b3f7e7c5a42b9e4eb0b7967cfbc7ead56467ed544795881031ef3e0039",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->web(Ljava/lang/Object;Ljava/lang/String;)V"
+       ],
+       "units": "770200000000"
+      },
+      {
+       "after": false,
+       "at": 44,
+       "code_off": 7531608,
+       "length": 3,
+       "note": "webView check before android.webkit.WebView.loadData",
+       "original_sha256": "f1046387e2444b2f0f99c4eae9befcf178ebaf0eb657ca8be4d42c0a64c09bc8",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->webView(Ljava/lang/Object;)V"
+       ],
+       "units": "770100000300"
+      },
+      {
+       "after": false,
+       "at": 56,
+       "code_off": 7531720,
+       "length": 3,
+       "note": "web check before android.webkit.WebView.loadDataWithBaseURL",
+       "original_sha256": "5820b82b6b8dd104468510286e7f603f1f98b3db1fa9d7c81526d3f0824a6ef4",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->web(Ljava/lang/Object;Ljava/lang/String;)V"
+       ],
+       "units": "770200000300"
+      },
+      {
+       "after": false,
+       "at": 83,
+       "code_off": 7531856,
+       "length": 3,
+       "note": "web check before android.webkit.WebView.loadUrl",
+       "original_sha256": "6982955f3aa52ad302eae820e009661532bb81a6784ce3fb25d7598d18bfdc6d",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->web(Ljava/lang/Object;Ljava/lang/String;)V"
+       ],
+       "units": "770200000300"
+      },
+      {
+       "after": false,
+       "at": 44,
+       "code_off": 7533632,
+       "length": 3,
+       "note": "webView check before android.webkit.WebView.loadData",
+       "original_sha256": "f1046387e2444b2f0f99c4eae9befcf178ebaf0eb657ca8be4d42c0a64c09bc8",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->webView(Ljava/lang/Object;)V"
+       ],
+       "units": "770100000300"
+      },
+      {
+       "after": false,
+       "at": 56,
+       "code_off": 7533744,
+       "length": 3,
+       "note": "web check before android.webkit.WebView.loadDataWithBaseURL",
+       "original_sha256": "5820b82b6b8dd104468510286e7f603f1f98b3db1fa9d7c81526d3f0824a6ef4",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->web(Ljava/lang/Object;Ljava/lang/String;)V"
+       ],
+       "units": "770200000300"
+      },
+      {
+       "after": false,
+       "at": 83,
+       "code_off": 7533880,
+       "length": 3,
+       "note": "web check before android.webkit.WebView.loadUrl",
+       "original_sha256": "6982955f3aa52ad302eae820e009661532bb81a6784ce3fb25d7598d18bfdc6d",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->web(Ljava/lang/Object;Ljava/lang/String;)V"
+       ],
+       "units": "770200000300"
+      },
+      {
+       "after": false,
+       "at": 56,
+       "code_off": 7536468,
+       "length": 3,
+       "note": "web check before android.webkit.WebView.loadDataWithBaseURL",
+       "original_sha256": "5820b82b6b8dd104468510286e7f603f1f98b3db1fa9d7c81526d3f0824a6ef4",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->web(Ljava/lang/Object;Ljava/lang/String;)V"
+       ],
+       "units": "770200000300"
+      },
+      {
+       "after": false,
+       "at": 83,
+       "code_off": 7536604,
+       "length": 3,
+       "note": "web check before android.webkit.WebView.loadUrl",
+       "original_sha256": "6982955f3aa52ad302eae820e009661532bb81a6784ce3fb25d7598d18bfdc6d",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->web(Ljava/lang/Object;Ljava/lang/String;)V"
+       ],
+       "units": "770200000300"
+      },
+      {
+       "after": false,
+       "at": 83,
+       "code_off": 7538968,
+       "length": 3,
+       "note": "web check before android.webkit.WebView.loadUrl",
+       "original_sha256": "6982955f3aa52ad302eae820e009661532bb81a6784ce3fb25d7598d18bfdc6d",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->web(Ljava/lang/Object;Ljava/lang/String;)V"
+       ],
+       "units": "770200000300"
+      },
+      {
+       "after": false,
+       "at": 56,
+       "code_off": 7540208,
+       "length": 3,
+       "note": "web check before android.webkit.WebView.loadDataWithBaseURL",
+       "original_sha256": "5820b82b6b8dd104468510286e7f603f1f98b3db1fa9d7c81526d3f0824a6ef4",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->web(Ljava/lang/Object;Ljava/lang/String;)V"
+       ],
+       "units": "770200000300"
+      },
+      {
+       "after": false,
+       "at": 83,
+       "code_off": 7540344,
+       "length": 3,
+       "note": "web check before android.webkit.WebView.loadUrl",
+       "original_sha256": "6982955f3aa52ad302eae820e009661532bb81a6784ce3fb25d7598d18bfdc6d",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->web(Ljava/lang/Object;Ljava/lang/String;)V"
+       ],
+       "units": "770200000300"
+      },
+      {
+       "after": false,
+       "at": 83,
+       "code_off": 7540536,
+       "length": 3,
+       "note": "web check before android.webkit.WebView.loadUrl",
+       "original_sha256": "691c76afccaa56fcc42014a914a3c904d7eeb0a0771b8bdda95110ce3b180f0d",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->web(Ljava/lang/Object;Ljava/lang/String;)V"
+       ],
+       "units": "770200000300"
+      },
+      {
+       "after": false,
+       "at": 44,
+       "code_off": 7542144,
+       "length": 3,
+       "note": "webView check before android.webkit.WebView.loadData",
+       "original_sha256": "f1046387e2444b2f0f99c4eae9befcf178ebaf0eb657ca8be4d42c0a64c09bc8",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->webView(Ljava/lang/Object;)V"
+       ],
+       "units": "770100000300"
+      },
+      {
+       "after": false,
+       "at": 56,
+       "code_off": 7542256,
+       "length": 3,
+       "note": "web check before android.webkit.WebView.loadDataWithBaseURL",
+       "original_sha256": "5820b82b6b8dd104468510286e7f603f1f98b3db1fa9d7c81526d3f0824a6ef4",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->web(Ljava/lang/Object;Ljava/lang/String;)V"
+       ],
+       "units": "770200000300"
+      },
+      {
+       "after": false,
+       "at": 83,
+       "code_off": 7542392,
+       "length": 3,
+       "note": "web check before android.webkit.WebView.loadUrl",
+       "original_sha256": "6982955f3aa52ad302eae820e009661532bb81a6784ce3fb25d7598d18bfdc6d",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->web(Ljava/lang/Object;Ljava/lang/String;)V"
+       ],
+       "units": "770200000300"
+      },
+      {
+       "after": false,
+       "at": 56,
+       "code_off": 7544912,
+       "length": 3,
+       "note": "web check before android.webkit.WebView.loadDataWithBaseURL",
+       "original_sha256": "5820b82b6b8dd104468510286e7f603f1f98b3db1fa9d7c81526d3f0824a6ef4",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->web(Ljava/lang/Object;Ljava/lang/String;)V"
+       ],
+       "units": "770200000300"
+      },
+      {
+       "after": false,
+       "at": 83,
+       "code_off": 7545048,
+       "length": 3,
+       "note": "web check before android.webkit.WebView.loadUrl",
+       "original_sha256": "6982955f3aa52ad302eae820e009661532bb81a6784ce3fb25d7598d18bfdc6d",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->web(Ljava/lang/Object;Ljava/lang/String;)V"
+       ],
+       "units": "770200000300"
+      },
+      {
+       "after": false,
+       "at": 44,
+       "code_off": 7547296,
+       "length": 3,
+       "note": "webView check before android.webkit.WebView.loadData",
+       "original_sha256": "f1046387e2444b2f0f99c4eae9befcf178ebaf0eb657ca8be4d42c0a64c09bc8",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->webView(Ljava/lang/Object;)V"
+       ],
+       "units": "770100000300"
+      },
+      {
+       "after": false,
+       "at": 83,
+       "code_off": 7547408,
+       "length": 3,
+       "note": "web check before android.webkit.WebView.loadUrl",
+       "original_sha256": "6982955f3aa52ad302eae820e009661532bb81a6784ce3fb25d7598d18bfdc6d",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->web(Ljava/lang/Object;Ljava/lang/String;)V"
+       ],
+       "units": "770200000300"
+      },
+      {
+       "after": true,
+       "at": 33,
+       "code_off": 7608228,
+       "length": 3,
+       "note": "webView check after android.webkit.WebView.<init>",
+       "original_sha256": "2020e4a19f1561ce3468d0b88fbd38f5073bb72232c9e60e78b1376036304036",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->webView(Ljava/lang/Object;)V"
+       ],
+       "units": "770100000100"
+      },
+      {
+       "after": false,
+       "at": 76,
+       "code_off": 7613272,
+       "length": 3,
+       "note": "web check before android.webkit.WebView.loadUrl",
+       "original_sha256": "61eb74576d3db36e3706339e0179214cb8d44e3aea6567ecc9f6569119971dd4",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->web(Ljava/lang/Object;Ljava/lang/String;)V"
+       ],
+       "units": "770200000000"
+      },
+      {
+       "after": true,
+       "at": 0,
+       "code_off": 7635244,
+       "length": 3,
+       "note": "webView check after android.webkit.WebView.<init>",
+       "original_sha256": "61888c54d24a3019db3659baf9c7167a42108e9187d19463f41781bba22964e6",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->webView(Ljava/lang/Object;)V"
+       ],
+       "units": "770100000800"
+      },
+      {
+       "after": false,
+       "at": 38,
+       "code_off": 7657120,
+       "length": 3,
+       "note": "web check before com.unity3d.services.core.webview.WebView.loadUrl",
+       "original_sha256": "c5b3f536cd59914485d53ec5ef2324e25adfa77396573365aca347e2f7185b25",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->web(Ljava/lang/Object;Ljava/lang/String;)V"
+       ],
+       "units": "712000001200"
+      },
+      {
+       "after": false,
+       "at": 22,
+       "code_off": 7735644,
+       "length": 3,
+       "note": "url check before java.net.URL.openConnection",
+       "original_sha256": "fd7a52ed46bb3870647a9475cba28f73367fa92a203f9cc0d8c6a4168e8a73d7",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->url(Ljava/net/URL;)V"
+       ],
+       "units": "770100000500"
+      }
+     ],
+     "length": 8386368,
+     "replace": [
+      {
+       "code_off": 7735372,
+       "ins": 2,
+       "length": 270,
+       "note": "downloadIntoFile answers on the device",
+       "original_sha256": "ffa050d8b650df76beef1e6403b453ee173d1599bf0f1830046c30b0e2fed511",
+       "outs": 5,
+       "refs": [
+        "method:Ljava/net/URL;->toString()Ljava/lang/String;",
+        "string:/accnt/v1/status",
+        "method:Ljava/lang/String;->contains(Ljava/lang/CharSequence;)Z",
+        "string:{\"status\":{\"code\":2000,\"type\":null,\"errorMessage\":null},\"data\":{\"status\":\"DEL_REC_NOT_FOUND\"}}",
+        "string:/personalization/",
+        "method:Ljava/lang/String;->contains(Ljava/lang/CharSequence;)Z",
+        "string:{\"status\":{\"code\":404,\"errorMessage\":\"No tag exists for the combination of input parameters\"}}",
+        "string:{\"status\":404,\"error\":\"Not Found\"}",
+        "method:Ljava/lang/String;->getBytes()[B",
+        "type:{return}",
+        "method:Ljava/util/Collections;->emptyMap()Ljava/util/Map;",
+        "method:{return}-><init>(I[BLjava/util/Map;Ljava/lang/Exception;)V"
+       ],
+       "registers": 8,
+       "units": "6e10000006000c051b00000000006e20000005000a00380009001b00000000001302c800290017001b00000000006e20000005000a00380009001b00000000001302c800290007001b0000000000130294016e10000000000c01220000007100000000000c0312047054000020311100"
+      },
+      {
+       "code_off": 7735980,
+       "ins": 4,
+       "length": 570,
+       "note": "sendRequest answers on the device",
+       "original_sha256": "f25c530febec5ca19a549696ba8afcc06e6f539df15ed02e19cb6a1167349563",
+       "outs": 5,
+       "refs": [
+        "method:Ljava/net/URL;->toString()Ljava/lang/String;",
+        "string:/accnt/v1/status",
+        "method:Ljava/lang/String;->contains(Ljava/lang/CharSequence;)Z",
+        "string:{\"status\":{\"code\":2000,\"type\":null,\"errorMessage\":null},\"data\":{\"status\":\"DEL_REC_NOT_FOUND\"}}",
+        "string:/personalization/",
+        "method:Ljava/lang/String;->contains(Ljava/lang/CharSequence;)Z",
+        "string:{\"status\":{\"code\":404,\"errorMessage\":\"No tag exists for the combination of input parameters\"}}",
+        "string:{\"status\":404,\"error\":\"Not Found\"}",
+        "method:Ljava/lang/String;->getBytes()[B",
+        "type:{return}",
+        "method:Ljava/util/Collections;->emptyMap()Ljava/util/Map;",
+        "method:{return}-><init>(I[BLjava/util/Map;Ljava/lang/Exception;)V"
+       ],
+       "registers": 10,
+       "units": "6e10000007000c051b00000000006e20000005000a00380009001b00000000001302c800290017001b00000000006e20000005000a00380009001b00000000001302c800290007001b0000000000130294016e10000000000c01220000007100000000000c0312047054000020311100"
+      }
+     ],
+     "sha256": "a773f30bcaf8514413efe5f47d60bd0c0bd98cf5d7ae79ce5ca2aba9102a2a9f"
+    },
+    "classes2.dex": {
+     "insert": [
+      {
+       "after": false,
+       "at": 0,
+       "code_off": 4782372,
+       "length": 3,
+       "note": "url check before java.net.URL.openConnection",
+       "original_sha256": "1fea3f3e7ac228adbffe572960aec4d4da22f64e5deb9c22fe84b638305c4b8a",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->url(Ljava/net/URL;)V"
+       ],
+       "units": "770100000100"
+      },
+      {
+       "after": false,
+       "at": 2,
+       "code_off": 5008044,
+       "length": 3,
+       "note": "host check before javax.net.ssl.SSLSocketFactory.createSocket",
+       "original_sha256": "401423b7f9fe9d922c3cb8eecd772fa771b3df20b4b9cf86f2b2446cd4a9dce8",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->host(Ljava/lang/String;)V"
+       ],
+       "units": "770100000200"
+      },
+      {
+       "after": false,
+       "at": 2,
+       "code_off": 5008096,
+       "length": 3,
+       "note": "host check before javax.net.ssl.SSLSocketFactory.createSocket",
+       "original_sha256": "7b5b2ee3cb8ac773c8c02f07b50ebb04cfbc1e6981420aef4fdcbc5e0bbfaaa2",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->host(Ljava/lang/String;)V"
+       ],
+       "units": "770100000200"
+      },
+      {
+       "after": false,
+       "at": 2,
+       "code_off": 5008148,
+       "length": 3,
+       "note": "inet check before javax.net.ssl.SSLSocketFactory.createSocket",
+       "original_sha256": "4a9e39845a237253dcdfd33556ca76ad6503649df3e09a5afc0f85be2d803f6d",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->inet(Ljava/net/InetAddress;)V"
+       ],
+       "units": "770100000200"
+      },
+      {
+       "after": false,
+       "at": 2,
+       "code_off": 5008200,
+       "length": 3,
+       "note": "inet check before javax.net.ssl.SSLSocketFactory.createSocket",
+       "original_sha256": "1f9ca5a6d935f9ab2a9fd4f0d7ebf15300a8410c6b582febf3c83c67d5e79527",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->inet(Ljava/net/InetAddress;)V"
+       ],
+       "units": "770100000200"
+      },
+      {
+       "after": false,
+       "at": 10,
+       "code_off": 5277928,
+       "length": 3,
+       "note": "web check before com.explorestack.iab.mraid.j.loadDataWithBaseURL",
+       "original_sha256": "7af3e1823e9e982c2b25e6177b3cb2c104b80670f6e64c7fd02e1238d396e17d",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->web(Ljava/lang/Object;Ljava/lang/String;)V"
+       ],
+       "units": "770200000100"
+      },
+      {
+       "after": false,
+       "at": 12,
+       "code_off": 5280304,
+       "length": 3,
+       "note": "url check before java.net.URL.openStream",
+       "original_sha256": "8eae30f0cc3928313158938cc5ddd99bf6c8ecec2c2bfc789f9f2a688953ddc6",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->url(Ljava/net/URL;)V"
+       ],
+       "units": "770100000100"
+      },
+      {
+       "after": false,
+       "at": 239,
+       "code_off": 5283904,
+       "length": 3,
+       "note": "url check before java.net.URL.openConnection",
+       "original_sha256": "871f01f72136664d6b503c0b1478d92c5d26f933fcab36acea316e6403ee6cbd",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->url(Ljava/net/URL;)V"
+       ],
+       "units": "770100000b00"
+      },
+      {
+       "after": false,
+       "at": 91,
+       "code_off": 5287160,
+       "length": 3,
+       "note": "url check before java.net.URL.openConnection",
+       "original_sha256": "3ba78602f89e3a154bc8c1a0e95c1e54208f05ef700216a0c7c1c77144b939a4",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->url(Ljava/net/URL;)V"
+       ],
+       "units": "770100000700"
+      },
+      {
+       "after": false,
+       "at": 39,
+       "code_off": 6056424,
+       "length": 3,
+       "note": "host check before javax.net.SocketFactory.createSocket",
+       "original_sha256": "3fbbe866bfedbe3c5f21b56724b2efbf74e3e36923be40de23c0193d73a77e6b",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->host(Ljava/lang/String;)V"
+       ],
+       "units": "770100000200"
+      },
+      {
+       "after": false,
+       "at": 38,
+       "code_off": 6522784,
+       "length": 3,
+       "note": "url check before java.net.URL.openConnection",
+       "original_sha256": "a79666174f742af90e7a9e499bc545c8ee15238693d10b725ed663604f482446",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->url(Ljava/net/URL;)V"
+       ],
+       "units": "770100000200"
+      },
+      {
+       "after": false,
+       "at": 111,
+       "code_off": 6563432,
+       "length": 3,
+       "note": "web check before com.helpshift.views.HSWebView.loadDataWithBaseURL",
+       "original_sha256": "5c1263e4e686655048e0e856e3a3174b0a00e00989f6235a1a75ffbb5e79466f",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->web(Ljava/lang/Object;Ljava/lang/String;)V"
+       ],
+       "units": "770200000300"
+      },
+      {
+       "after": false,
+       "at": 4,
+       "code_off": 6581572,
+       "length": 3,
+       "note": "web check before android.webkit.WebView.loadUrl",
+       "original_sha256": "9abdbd24988efc5251fac94dab72aabec429348bacde440c4985f86ade912173",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->web(Ljava/lang/Object;Ljava/lang/String;)V"
+       ],
+       "units": "770200000000"
+      },
+      {
+       "after": false,
+       "at": 30,
+       "code_off": 6582188,
+       "length": 3,
+       "note": "web check before android.webkit.WebView.loadUrl",
+       "original_sha256": "47270183b3079913f568d39cbaa61e7bf2003f9ae17ba55cc4321cdccb6b370f",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->web(Ljava/lang/Object;Ljava/lang/String;)V"
+       ],
+       "units": "770200000400"
+      },
+      {
+       "after": false,
+       "at": 25,
+       "code_off": 6582660,
+       "length": 3,
+       "note": "web check before android.webkit.WebView.loadUrl",
+       "original_sha256": "1df2789d2240bc425feee38a8b51fa72038f4035902ba5df7d0a75d85dc3e922",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->web(Ljava/lang/Object;Ljava/lang/String;)V"
+       ],
+       "units": "770200000300"
+      },
+      {
+       "after": true,
+       "at": 10,
+       "code_off": 6588516,
+       "length": 3,
+       "note": "webView check after android.webkit.WebView.<init>",
+       "original_sha256": "7c4af6ca706e67c1ac1c980d3da0f1613f0cdbd3369da4f749dbc4620e0d9dd7",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->webView(Ljava/lang/Object;)V"
+       ],
+       "units": "770100000000"
+      },
+      {
+       "after": true,
+       "at": 10,
+       "code_off": 6591488,
+       "length": 3,
+       "note": "webView check after android.webkit.WebView.<init>",
+       "original_sha256": "7c4af6ca706e67c1ac1c980d3da0f1613f0cdbd3369da4f749dbc4620e0d9dd7",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->webView(Ljava/lang/Object;)V"
+       ],
+       "units": "770100000000"
+      },
+      {
+       "after": true,
+       "at": 10,
+       "code_off": 6594476,
+       "length": 3,
+       "note": "webView check after android.webkit.WebView.<init>",
+       "original_sha256": "7c4af6ca706e67c1ac1c980d3da0f1613f0cdbd3369da4f749dbc4620e0d9dd7",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->webView(Ljava/lang/Object;)V"
+       ],
+       "units": "770100000000"
+      },
+      {
+       "after": false,
+       "at": 126,
+       "code_off": 6755476,
+       "length": 3,
+       "note": "web check before com.mbridge.msdk.foundation.webview.BrowserView.loadUrl",
+       "original_sha256": "4d6f4a909147c6c0d0f178c1575b8fae261450147f47fe82aac5eb4a3e5f964f",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->web(Ljava/lang/Object;Ljava/lang/String;)V"
+       ],
+       "units": "712000000200"
+      },
+      {
+       "after": false,
+       "at": 11,
+       "code_off": 6852472,
+       "length": 3,
+       "note": "host check before java.net.Socket.<init>",
+       "original_sha256": "45587b263c4f574b14a37bb71409a1d779684f076efcc90cbf14879982e86a93",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->host(Ljava/lang/String;)V"
+       ],
+       "units": "770100000400"
+      },
+      {
+       "after": false,
+       "at": 27,
+       "code_off": 6873104,
+       "length": 3,
+       "note": "web check before com.mbridge.msdk.foundation.webview.BrowserView.loadUrl",
+       "original_sha256": "687a717a638aba55e1fe63369bfb1862dbb17e5c36df4eaee9cd8e2bb0562bf8",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->web(Ljava/lang/Object;Ljava/lang/String;)V"
+       ],
+       "units": "770200000100"
+      },
+      {
+       "after": true,
+       "at": 2,
+       "code_off": 6893424,
+       "length": 3,
+       "note": "webView check after android.webkit.WebView.<init>",
+       "original_sha256": "117a325eeb1e4d82adf2f0b706a0b67ff1352bb830d801fc9afc5bc96bef299e",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->webView(Ljava/lang/Object;)V"
+       ],
+       "units": "770100000000"
+      },
+      {
+       "after": false,
+       "at": 14,
+       "code_off": 6961500,
+       "length": 3,
+       "note": "lookup check before java.net.InetAddress.getByName",
+       "original_sha256": "fbc51f1cecad16d2d87e7711594f9bbb5d4c41452c10cf2d178b7442c15b229d",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->lookup(Ljava/lang/String;)V"
+       ],
+       "units": "770100000000"
+      },
+      {
+       "after": false,
+       "at": 4,
+       "code_off": 7144580,
+       "length": 3,
+       "note": "web check before com.onevcat.uniwebview.UniWebView.loadUrl",
+       "original_sha256": "84bcfbd4b5b673e563f4c9c7e91e59851cbf0b1ccef05cfba09797bccaf599df",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->web(Ljava/lang/Object;Ljava/lang/String;)V"
+       ],
+       "units": "770200000000"
+      },
+      {
+       "after": false,
+       "at": 49,
+       "code_off": 7145772,
+       "length": 3,
+       "note": "web check before com.onevcat.uniwebview.UniWebView.loadUrl",
+       "original_sha256": "6cc970caebf69d02dcdd2b08ba94295dbf81a4b86e6043210700e212c37c6bab",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->web(Ljava/lang/Object;Ljava/lang/String;)V"
+       ],
+       "units": "712000004000"
+      },
+      {
+       "after": false,
+       "at": 66,
+       "code_off": 7145896,
+       "length": 3,
+       "note": "web check before com.onevcat.uniwebview.UniWebView.loadDataWithBaseURL",
+       "original_sha256": "d295063f0b84f25484b2b4388caeb9e48665dc6abed7bf86b430278bd14fd0a7",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->web(Ljava/lang/Object;Ljava/lang/String;)V"
+       ],
+       "units": "770200000100"
+      },
+      {
+       "after": false,
+       "at": 215,
+       "code_off": 7159540,
+       "length": 3,
+       "note": "web check before com.onevcat.uniwebview.VideoEnabledWebView.loadUrl",
+       "original_sha256": "f83e01dffd43beebeecc9e0b372553cb54772f3b95a00d2646480dd38e9b578f",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->web(Ljava/lang/Object;Ljava/lang/String;)V"
+       ],
+       "units": "712000005600"
+      },
+      {
+       "after": false,
+       "at": 7,
+       "code_off": 7171876,
+       "length": 3,
+       "note": "url check before java.net.URL.openConnection",
+       "original_sha256": "cab31d3f1349d47ab7e7975f575ff6de17215ea0c9f2e2f3b9ba15ff29a9c23f",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->url(Ljava/net/URL;)V"
+       ],
+       "units": "770100000000"
+      },
+      {
+       "after": false,
+       "at": 40,
+       "code_off": 7175556,
+       "length": 3,
+       "note": "web check before android.webkit.WebView.loadDataWithBaseURL",
+       "original_sha256": "4834f594d119b346607c44fa8ed88c092b4a5d70055eb8a3825eb068abff9ec4",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->web(Ljava/lang/Object;Ljava/lang/String;)V"
+       ],
+       "units": "770200000200"
+      },
+      {
+       "after": false,
+       "at": 13,
+       "code_off": 7175976,
+       "length": 3,
+       "note": "web check before android.webkit.WebView.loadUrl",
+       "original_sha256": "9abdbd24988efc5251fac94dab72aabec429348bacde440c4985f86ade912173",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->web(Ljava/lang/Object;Ljava/lang/String;)V"
+       ],
+       "units": "770200000000"
+      },
+      {
+       "after": false,
+       "at": 16,
+       "code_off": 7179312,
+       "length": 3,
+       "note": "web check before com.tapjoy.TJSplitWebView.loadUrl",
+       "original_sha256": "a4bbc5094cd7dadcc24b5c9d392a93cb30205c15137919b58163e5a224570d32",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->web(Ljava/lang/Object;Ljava/lang/String;)V"
+       ],
+       "units": "712000000300"
+      },
+      {
+       "after": false,
+       "at": 26,
+       "code_off": 7179312,
+       "length": 3,
+       "note": "web check before com.tapjoy.TJSplitWebView.loadUrl",
+       "original_sha256": "a4bbc5094cd7dadcc24b5c9d392a93cb30205c15137919b58163e5a224570d32",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->web(Ljava/lang/Object;Ljava/lang/String;)V"
+       ],
+       "units": "712000000300"
+      },
+      {
+       "after": false,
+       "at": 8,
+       "code_off": 7182340,
+       "length": 3,
+       "note": "web check before android.webkit.WebView.loadUrl",
+       "original_sha256": "188088abb04d305684ed781079c691a70de37dbe0ae50a8295e54137491e3f41",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->web(Ljava/lang/Object;Ljava/lang/String;)V"
+       ],
+       "units": "712000002000"
+      },
+      {
+       "after": true,
+       "at": 0,
+       "code_off": 7269792,
+       "length": 3,
+       "note": "webView check after android.webkit.WebView.<init>",
+       "original_sha256": "7c4af6ca706e67c1ac1c980d3da0f1613f0cdbd3369da4f749dbc4620e0d9dd7",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->webView(Ljava/lang/Object;)V"
+       ],
+       "units": "770100000000"
+      },
+      {
+       "after": false,
+       "at": 45,
+       "code_off": 7337660,
+       "length": 3,
+       "note": "url check before java.net.URL.openConnection",
+       "original_sha256": "1fea3f3e7ac228adbffe572960aec4d4da22f64e5deb9c22fe84b638305c4b8a",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->url(Ljava/net/URL;)V"
+       ],
+       "units": "770100000100"
+      },
+      {
+       "after": false,
+       "at": 5,
+       "code_off": 7345212,
+       "length": 3,
+       "note": "url check before java.net.URL.openConnection",
+       "original_sha256": "cab31d3f1349d47ab7e7975f575ff6de17215ea0c9f2e2f3b9ba15ff29a9c23f",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->url(Ljava/net/URL;)V"
+       ],
+       "units": "770100000000"
+      },
+      {
+       "after": false,
+       "at": 52,
+       "code_off": 7345212,
+       "length": 3,
+       "note": "url check before java.net.URL.openConnection",
+       "original_sha256": "cab31d3f1349d47ab7e7975f575ff6de17215ea0c9f2e2f3b9ba15ff29a9c23f",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->url(Ljava/net/URL;)V"
+       ],
+       "units": "770100000000"
+      }
+     ],
+     "length": 7963608,
+     "replace": [],
+     "sha256": "2a193a193c320f53b473b3160fde3a2f70e61a7e4477910bc6e88503a82cbe81"
+    },
+    "classes3.dex": {
+     "insert": [
+      {
+       "after": false,
+       "at": 7,
+       "code_off": 5337312,
+       "length": 3,
+       "note": "url check before java.net.URL.openStream",
+       "original_sha256": "1034e52fc56921b10dafd4ace9e301cb74017746994b6fcf7ca3f5fe3af5017a",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->url(Ljava/net/URL;)V"
+       ],
+       "units": "770100000000"
+      },
+      {
+       "after": true,
+       "at": 0,
+       "code_off": 5510020,
+       "length": 3,
+       "note": "webView check after android.webkit.WebView.<init>",
+       "original_sha256": "1218dbec377cc7cc6f7975f15157b67c2cb6f63c9155519c794c845f32f57297",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->webView(Ljava/lang/Object;)V"
+       ],
+       "units": "770100000500"
+      },
+      {
+       "after": false,
+       "at": 54,
+       "code_off": 5600108,
+       "length": 3,
+       "note": "web check before com.applovin.sdk.AppLovinWebViewActivity.loadUrl",
+       "original_sha256": "f09460dd46570b636e650bd12773977670ab743787d92b29a2d2be7d11fa6531",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->web(Ljava/lang/Object;Ljava/lang/String;)V"
+       ],
+       "units": "712000000300"
+      },
+      {
+       "after": false,
+       "at": 43,
+       "code_off": 5638308,
+       "length": 3,
+       "note": "url check before java.net.URL.openConnection",
+       "original_sha256": "10e7bad6769ccb4d8615c66f40b0364fc3d76bc11aac3a5839e3dd578d7cf45a",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->url(Ljava/net/URL;)V"
+       ],
+       "units": "770100000600"
+      },
+      {
+       "after": false,
+       "at": 121,
+       "code_off": 5641908,
+       "length": 3,
+       "note": "url check before java.net.URL.openConnection",
+       "original_sha256": "10e7bad6769ccb4d8615c66f40b0364fc3d76bc11aac3a5839e3dd578d7cf45a",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->url(Ljava/net/URL;)V"
+       ],
+       "units": "770100000600"
+      },
+      {
+       "after": false,
+       "at": 130,
+       "code_off": 5718076,
+       "length": 3,
+       "note": "web check before android.webkit.WebView.loadUrl",
+       "original_sha256": "82dc87f01dc5ce84448bbb33547f2cca1816a45520d5f09408a1328955f9e840",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->web(Ljava/lang/Object;Ljava/lang/String;)V"
+       ],
+       "units": "712000000600"
+      },
+      {
+       "after": false,
+       "at": 26,
+       "code_off": 5880952,
+       "length": 3,
+       "note": "url check before java.net.URL.openConnection",
+       "original_sha256": "17ce496ad7a9ff6a70341c700ec7c63b2f65b3117d146e6788917a28bc4f9811",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->url(Ljava/net/URL;)V"
+       ],
+       "units": "770100000900"
+      },
+      {
+       "after": true,
+       "at": 2,
+       "code_off": 5888932,
+       "length": 3,
+       "note": "webView check after android.webkit.WebView.<init>",
+       "original_sha256": "12706676da11740158d4a5f900c62702fde38932c991261e8f060efb4e920974",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->webView(Ljava/lang/Object;)V"
+       ],
+       "units": "770100000000"
+      },
+      {
+       "after": true,
+       "at": 5,
+       "code_off": 5988904,
+       "length": 3,
+       "note": "webView check after android.webkit.WebView.<init>",
+       "original_sha256": "274baf316ea1346c632192c539877fa762f6b70dccc591b8cd2d43491b9cd1b4",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->webView(Ljava/lang/Object;)V"
+       ],
+       "units": "770100000100"
+      },
+      {
+       "after": true,
+       "at": 1,
+       "code_off": 5991140,
+       "length": 3,
+       "note": "webView check after android.webkit.WebView.<init>",
+       "original_sha256": "dd7d50f205ca22c26fbfe7323800bf7879a0734e82a7c793c176ad76a58ca8c8",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->webView(Ljava/lang/Object;)V"
+       ],
+       "units": "770100000100"
+      },
+      {
+       "after": true,
+       "at": 8,
+       "code_off": 5991184,
+       "length": 3,
+       "note": "webView check after android.webkit.WebView.<init>",
+       "original_sha256": "08ef9c2da0715cb7a048c0621ccca7ce6804a1cf5db425b35cc8ab31e11d016e",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->webView(Ljava/lang/Object;)V"
+       ],
+       "units": "770100000000"
+      },
+      {
+       "after": false,
+       "at": 85,
+       "code_off": 6365012,
+       "length": 3,
+       "note": "url check before java.net.URL.openConnection",
+       "original_sha256": "688f77b6f0a17631b69ee040f002e8de6f7be8ce9c0e21e26124eef575473529",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->url(Ljava/net/URL;)V"
+       ],
+       "units": "770100000000"
+      },
+      {
+       "after": false,
+       "at": 4,
+       "code_off": 6899844,
+       "length": 3,
+       "note": "web check before android.webkit.WebView.loadUrl",
+       "original_sha256": "f392e0201b7f912a6245d8eb5de6561735242e99b9bf8b11b2b9bbd921b78029",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->web(Ljava/lang/Object;Ljava/lang/String;)V"
+       ],
+       "units": "770200000000"
+      },
+      {
+       "after": false,
+       "at": 30,
+       "code_off": 6900460,
+       "length": 3,
+       "note": "web check before android.webkit.WebView.loadUrl",
+       "original_sha256": "93a4508e0ad6fc09e71f932cb7e7763d62a01a0ed8efb7adb2477b262b408f53",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->web(Ljava/lang/Object;Ljava/lang/String;)V"
+       ],
+       "units": "770200000400"
+      },
+      {
+       "after": false,
+       "at": 25,
+       "code_off": 6900932,
+       "length": 3,
+       "note": "web check before android.webkit.WebView.loadUrl",
+       "original_sha256": "2a71ff19bbad34ad1221bcfad63d44d2203aa06c7099e36b1db04b77563dd8fb",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->web(Ljava/lang/Object;Ljava/lang/String;)V"
+       ],
+       "units": "770200000300"
+      },
+      {
+       "after": false,
+       "at": 4,
+       "code_off": 6906656,
+       "length": 3,
+       "note": "web check before android.webkit.WebView.loadUrl",
+       "original_sha256": "f392e0201b7f912a6245d8eb5de6561735242e99b9bf8b11b2b9bbd921b78029",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->web(Ljava/lang/Object;Ljava/lang/String;)V"
+       ],
+       "units": "770200000000"
+      },
+      {
+       "after": false,
+       "at": 30,
+       "code_off": 6907272,
+       "length": 3,
+       "note": "web check before android.webkit.WebView.loadUrl",
+       "original_sha256": "93a4508e0ad6fc09e71f932cb7e7763d62a01a0ed8efb7adb2477b262b408f53",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->web(Ljava/lang/Object;Ljava/lang/String;)V"
+       ],
+       "units": "770200000400"
+      },
+      {
+       "after": false,
+       "at": 25,
+       "code_off": 6907744,
+       "length": 3,
+       "note": "web check before android.webkit.WebView.loadUrl",
+       "original_sha256": "2a71ff19bbad34ad1221bcfad63d44d2203aa06c7099e36b1db04b77563dd8fb",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->web(Ljava/lang/Object;Ljava/lang/String;)V"
+       ],
+       "units": "770200000300"
+      },
+      {
+       "after": false,
+       "at": 38,
+       "code_off": 7087896,
+       "length": 3,
+       "note": "url check before java.net.URL.openConnection",
+       "original_sha256": "ca11f890661efc5318de3e3e4737f2446b6dad957e1384c7d53757d16a50a45e",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->url(Ljava/net/URL;)V"
+       ],
+       "units": "770100000200"
+      },
+      {
+       "after": false,
+       "at": 13,
+       "code_off": 7093908,
+       "length": 3,
+       "note": "url check before java.net.URL.openConnection",
+       "original_sha256": "688f77b6f0a17631b69ee040f002e8de6f7be8ce9c0e21e26124eef575473529",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->url(Ljava/net/URL;)V"
+       ],
+       "units": "770100000000"
+      },
+      {
+       "after": true,
+       "at": 4,
+       "code_off": 7096848,
+       "length": 3,
+       "note": "webView check after android.webkit.WebView.<init>",
+       "original_sha256": "08ef9c2da0715cb7a048c0621ccca7ce6804a1cf5db425b35cc8ab31e11d016e",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->webView(Ljava/lang/Object;)V"
+       ],
+       "units": "770100000000"
+      },
+      {
+       "after": false,
+       "at": 2,
+       "code_off": 7454816,
+       "length": 3,
+       "note": "address check before java.net.Socket.connect",
+       "original_sha256": "d9b2fcb41cc40476e1dbc303b3a50fd364a57d6a77ecc1d225dfc94d8d6069b3",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->address(Ljava/net/SocketAddress;)V"
+       ],
+       "units": "770100000300"
+      },
+      {
+       "after": false,
+       "at": 5,
+       "code_off": 7562732,
+       "length": 3,
+       "note": "url check before java.net.URL.openConnection",
+       "original_sha256": "688f77b6f0a17631b69ee040f002e8de6f7be8ce9c0e21e26124eef575473529",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->url(Ljava/net/URL;)V"
+       ],
+       "units": "770100000000"
+      },
+      {
+       "after": false,
+       "at": 51,
+       "code_off": 7573932,
+       "length": 3,
+       "note": "web check before android.webkit.WebView.loadDataWithBaseURL",
+       "original_sha256": "6c08c35025137a26c310a4c4928543d5384594a64cccd246da83700dd519edb7",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->web(Ljava/lang/Object;Ljava/lang/String;)V"
+       ],
+       "units": "770200000800"
+      },
+      {
+       "after": false,
+       "at": 178,
+       "code_off": 7573932,
+       "length": 3,
+       "note": "web check before android.webkit.WebView.postUrl",
+       "original_sha256": "e62814f00db7ab32e92375ddf3f84e1624a727e491e10657f6b108c6f9b64eb8",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->web(Ljava/lang/Object;Ljava/lang/String;)V"
+       ],
+       "units": "770200000100"
+      },
+      {
+       "after": false,
+       "at": 192,
+       "code_off": 7573932,
+       "length": 3,
+       "note": "web check before android.webkit.WebView.loadUrl",
+       "original_sha256": "5db2f37b245adc69656f06477e388786f0ef10e65b5540294b25839a5081a672",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->web(Ljava/lang/Object;Ljava/lang/String;)V"
+       ],
+       "units": "770200000100"
+      },
+      {
+       "after": false,
+       "at": 233,
+       "code_off": 7573932,
+       "length": 3,
+       "note": "web check before android.webkit.WebView.loadDataWithBaseURL",
+       "original_sha256": "6c08c35025137a26c310a4c4928543d5384594a64cccd246da83700dd519edb7",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->web(Ljava/lang/Object;Ljava/lang/String;)V"
+       ],
+       "units": "770200000800"
+      },
+      {
+       "after": false,
+       "at": 35,
+       "code_off": 7577476,
+       "length": 3,
+       "note": "web check before android.webkit.WebView.loadDataWithBaseURL",
+       "original_sha256": "a17325714b0b6e068e55c12b9f5babafce58af4e1400da8c2c17ed399568f7bc",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->web(Ljava/lang/Object;Ljava/lang/String;)V"
+       ],
+       "units": "770200000200"
+      },
+      {
+       "after": true,
+       "at": 0,
+       "code_off": 7585340,
+       "length": 3,
+       "note": "webView check after android.webkit.WebView.<init>",
+       "original_sha256": "7e899d679ec4abe4174cc89d3c2b900e2f11c7a8c1095a5015cd73301967d928",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->webView(Ljava/lang/Object;)V"
+       ],
+       "units": "770100000200"
+      },
+      {
+       "after": false,
+       "at": 72,
+       "code_off": 7585340,
+       "length": 3,
+       "note": "web check before android.webkit.WebView.loadUrl",
+       "original_sha256": "6e485ee3d621a59579b1d7e6916bd987e2d6791258b1edde117c98c35fd6d44f",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->web(Ljava/lang/Object;Ljava/lang/String;)V"
+       ],
+       "units": "770200000200"
+      },
+      {
+       "after": false,
+       "at": 2,
+       "code_off": 7602020,
+       "length": 3,
+       "note": "host check before javax.net.ssl.SSLSocketFactory.createSocket",
+       "original_sha256": "c691a8514fb7339f702b908fc38d4ce0576fa99e746bb05ddd7ab6f76bc6fd3a",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->host(Ljava/lang/String;)V"
+       ],
+       "units": "770100000200"
+      },
+      {
+       "after": false,
+       "at": 2,
+       "code_off": 7602072,
+       "length": 3,
+       "note": "host check before javax.net.ssl.SSLSocketFactory.createSocket",
+       "original_sha256": "d95ee497b42a3d9f904e3d51507c2f688e10ce436d3f1c88725285a42585378b",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->host(Ljava/lang/String;)V"
+       ],
+       "units": "770100000200"
+      },
+      {
+       "after": false,
+       "at": 2,
+       "code_off": 7602124,
+       "length": 3,
+       "note": "inet check before javax.net.ssl.SSLSocketFactory.createSocket",
+       "original_sha256": "e0a8a6cfd67d9f0b7168914ef6df0b88e40c22c2aa915369ddb4107fa55ec0ea",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->inet(Ljava/net/InetAddress;)V"
+       ],
+       "units": "770100000200"
+      },
+      {
+       "after": false,
+       "at": 2,
+       "code_off": 7602176,
+       "length": 3,
+       "note": "inet check before javax.net.ssl.SSLSocketFactory.createSocket",
+       "original_sha256": "52d3d8b2b38f0fac0d07cc49bddc9b5433e6bda1b7c7c1972fc8ad3b4fa3a879",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->inet(Ljava/net/InetAddress;)V"
+       ],
+       "units": "770100000200"
+      },
+      {
+       "after": true,
+       "at": 10,
+       "code_off": 7779960,
+       "length": 3,
+       "note": "webView check after android.webkit.WebView.<init>",
+       "original_sha256": "08ef9c2da0715cb7a048c0621ccca7ce6804a1cf5db425b35cc8ab31e11d016e",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->webView(Ljava/lang/Object;)V"
+       ],
+       "units": "770100000000"
+      },
+      {
+       "after": false,
+       "at": 8,
+       "code_off": 7780132,
+       "length": 3,
+       "note": "url check before java.net.URL.openConnection",
+       "original_sha256": "433dc86017aa84be14844d5aac82975b715e19dba2d6acde19ac705e898370eb",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->url(Ljava/net/URL;)V"
+       ],
+       "units": "770100000100"
+      },
+      {
+       "after": false,
+       "at": 5,
+       "code_off": 7864292,
+       "length": 3,
+       "note": "url check before java.net.URL.openStream",
+       "original_sha256": "01ebc5b70dd22f9091b7a622cead9324f72fabfd4fbdf63a744eedbd55794744",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->url(Ljava/net/URL;)V"
+       ],
+       "units": "770100000200"
+      },
+      {
+       "after": false,
+       "at": 2,
+       "code_off": 7954832,
+       "length": 3,
+       "note": "lookup check before java.net.InetAddress.getAllByName",
+       "original_sha256": "ce06a898878b233514f211ae529d788708c6d966aa49979ce9ea628016ac1cc3",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->lookup(Ljava/lang/String;)V"
+       ],
+       "units": "770100000400"
+      }
+     ],
+     "length": 8405268,
+     "replace": [],
+     "sha256": "1c51a2cf0ced34c6fc992f1f26e3a143da7fdabae0af2f7358cb7056acface82"
+    },
+    "classes4.dex": {
+     "insert": [
+      {
+       "after": false,
+       "at": 17,
+       "code_off": 4752396,
+       "length": 3,
+       "note": "lookup check before java.net.InetAddress.getByName",
+       "original_sha256": "e802812e7675f73684be6436eebd88c73dca6868f43ead73bac8618333a0a12a",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->lookup(Ljava/lang/String;)V"
+       ],
+       "units": "770100000000"
+      },
+      {
+       "after": true,
+       "at": 0,
+       "code_off": 5429752,
+       "length": 3,
+       "note": "webView check after android.webkit.WebView.<init>",
+       "original_sha256": "e6dabbc7afef4c1a08c4101648c99d3e902d7b5def3fb944dc02f04a29d0ab25",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->webView(Ljava/lang/Object;)V"
+       ],
+       "units": "770100000000"
+      },
+      {
+       "after": false,
+       "at": 17,
+       "code_off": 5194352,
+       "length": 3,
+       "note": "lookup check before java.net.InetAddress.getByName",
+       "original_sha256": "e802812e7675f73684be6436eebd88c73dca6868f43ead73bac8618333a0a12a",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->lookup(Ljava/lang/String;)V"
+       ],
+       "units": "770100000000"
+      },
+      {
+       "after": true,
+       "at": 2,
+       "code_off": 5262116,
+       "length": 3,
+       "note": "webView check after android.webkit.WebView.<init>",
+       "original_sha256": "c05d33f661849467477e3941251291f43fe5af9e2d79e665391399b065518d4d",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->webView(Ljava/lang/Object;)V"
+       ],
+       "units": "770100000000"
+      },
+      {
+       "after": false,
+       "at": 9,
+       "code_off": 5366120,
+       "length": 3,
+       "note": "url check before java.net.URL.openConnection",
+       "original_sha256": "b6215bf1c4a02e1922e49d42d7e0eed1066e5404f624e6e2204d3b628fb92b63",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->url(Ljava/net/URL;)V"
+       ],
+       "units": "770100000000"
+      },
+      {
+       "after": false,
+       "at": 7,
+       "code_off": 5378164,
+       "length": 3,
+       "note": "url check before java.net.URL.openStream",
+       "original_sha256": "4ed10145961eaa739b11fc10aa5fa68da222f9335c86294d8f12384b4fe8d870",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->url(Ljava/net/URL;)V"
+       ],
+       "units": "770100000000"
+      },
+      {
+       "after": false,
+       "at": 102,
+       "code_off": 5389800,
+       "length": 3,
+       "note": "web check before android.webkit.WebView.loadUrl",
+       "original_sha256": "15ed9c62d6ee469b83a0984c29120290781b1f6194eddc26fd114e7674590b3c",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->web(Ljava/lang/Object;Ljava/lang/String;)V"
+       ],
+       "units": "712000000300"
+      },
+      {
+       "after": false,
+       "at": 23,
+       "code_off": 5427552,
+       "length": 3,
+       "note": "web check before android.webkit.WebView.loadUrl",
+       "original_sha256": "3cf37a8dfa156caa656876212d200560597653c610a2b7957afbb33995ff3132",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->web(Ljava/lang/Object;Ljava/lang/String;)V"
+       ],
+       "units": "712000000b00"
+      },
+      {
+       "after": false,
+       "at": 81,
+       "code_off": 5438068,
+       "length": 3,
+       "note": "web check before com.explorestack.iab.mraid.j.loadUrl",
+       "original_sha256": "22fd02f215a27dc5ad933a828c31e71bb2b9eef3eaad9a7b8b85dfe1aa000cde",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->web(Ljava/lang/Object;Ljava/lang/String;)V"
+       ],
+       "units": "712000004000"
+      },
+      {
+       "after": false,
+       "at": 3,
+       "code_off": 5544284,
+       "length": 3,
+       "note": "url check before java.net.URL.openConnection",
+       "original_sha256": "f8237307c818f1b14e840d28a5048ed7fa989a046fe27ef430c340b6f0c9d1f9",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->url(Ljava/net/URL;)V"
+       ],
+       "units": "770100000c00"
+      },
+      {
+       "after": false,
+       "at": 26,
+       "code_off": 5563624,
+       "length": 3,
+       "note": "url check before java.net.URL.openConnection",
+       "original_sha256": "13647ebccc8b8009d1ed64d987eff8968305cb4edba3197f98d1015d9dcd29f7",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->url(Ljava/net/URL;)V"
+       ],
+       "units": "770100000600"
+      },
+      {
+       "after": false,
+       "at": 2,
+       "code_off": 5565652,
+       "length": 3,
+       "note": "url check before java.net.URL.openConnection",
+       "original_sha256": "be32680abab3f3f8e29b7abe57470e1388ee241314a367a2e4e53ac9aaad9bda",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->url(Ljava/net/URL;)V"
+       ],
+       "units": "770100001800"
+      },
+      {
+       "after": false,
+       "at": 16,
+       "code_off": 5653352,
+       "length": 3,
+       "note": "url check before java.net.URL.openConnection",
+       "original_sha256": "b6215bf1c4a02e1922e49d42d7e0eed1066e5404f624e6e2204d3b628fb92b63",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->url(Ljava/net/URL;)V"
+       ],
+       "units": "770100000000"
+      },
+      {
+       "after": false,
+       "at": 24,
+       "code_off": 5653932,
+       "length": 3,
+       "note": "url check before java.net.URL.openConnection",
+       "original_sha256": "ba7cb1bf7715887d5ffb7e9c5cf75bf379f7553cf216b7b8e13e0e6ea7302754",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->url(Ljava/net/URL;)V"
+       ],
+       "units": "770100000b00"
+      },
+      {
+       "after": false,
+       "at": 11,
+       "code_off": 5670952,
+       "length": 3,
+       "note": "url check before java.net.URL.openConnection",
+       "original_sha256": "b6215bf1c4a02e1922e49d42d7e0eed1066e5404f624e6e2204d3b628fb92b63",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->url(Ljava/net/URL;)V"
+       ],
+       "units": "770100000000"
+      },
+      {
+       "after": false,
+       "at": 4,
+       "code_off": 5823124,
+       "length": 3,
+       "note": "lookup check before java.net.InetAddress.getByName",
+       "original_sha256": "e802812e7675f73684be6436eebd88c73dca6868f43ead73bac8618333a0a12a",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->lookup(Ljava/lang/String;)V"
+       ],
+       "units": "770100000000"
+      },
+      {
+       "after": false,
+       "at": 47,
+       "code_off": 5823124,
+       "length": 3,
+       "note": "packet check before java.net.DatagramSocket.send",
+       "original_sha256": "c559982c0d9ae2e087c451d1e6325e25ca45c588ecab4493a8e6ce7b8f0cfeb7",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->packet(Ljava/net/DatagramPacket;)V"
+       ],
+       "units": "770100000400"
+      },
+      {
+       "after": true,
+       "at": 11,
+       "code_off": 5852300,
+       "length": 3,
+       "note": "webView check after android.webkit.WebView.<init>",
+       "original_sha256": "af3f06f4c3c4976d9e7c91e4d04b2b48474e8be643b472994e09f9e8920d101c",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->webView(Ljava/lang/Object;)V"
+       ],
+       "units": "770100000200"
+      },
+      {
+       "after": false,
+       "at": 39,
+       "code_off": 5969152,
+       "length": 3,
+       "note": "url check before java.net.URL.openConnection",
+       "original_sha256": "e8556d457124a9cde795c01357aba90e2299c943e865376743b66e072f47e875",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->url(Ljava/net/URL;)V"
+       ],
+       "units": "770100000200"
+      },
+      {
+       "after": false,
+       "at": 17,
+       "code_off": 6478572,
+       "length": 3,
+       "note": "lookup check before java.net.InetAddress.getByName",
+       "original_sha256": "8f0561d2a9bee588f19569dbdd46258c9756a4cf33104dfe4f367088413adf9b",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->lookup(Ljava/lang/String;)V"
+       ],
+       "units": "770100000300"
+      },
+      {
+       "after": true,
+       "at": 50,
+       "code_off": 6489856,
+       "length": 3,
+       "note": "webView check after android.webkit.WebView.<init>",
+       "original_sha256": "2054905f7d601364450dc694e7fe6890daf2f89cbe6ccd4babce6d072846c7e8",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->webView(Ljava/lang/Object;)V"
+       ],
+       "units": "770100000300"
+      },
+      {
+       "after": true,
+       "at": 52,
+       "code_off": 6492328,
+       "length": 3,
+       "note": "webView check after android.webkit.WebView.<init>",
+       "original_sha256": "af3f06f4c3c4976d9e7c91e4d04b2b48474e8be643b472994e09f9e8920d101c",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->webView(Ljava/lang/Object;)V"
+       ],
+       "units": "770100000200"
+      },
+      {
+       "after": false,
+       "at": 29,
+       "code_off": 6493112,
+       "length": 3,
+       "note": "url check before java.net.URL.openConnection",
+       "original_sha256": "ba7cb1bf7715887d5ffb7e9c5cf75bf379f7553cf216b7b8e13e0e6ea7302754",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->url(Ljava/net/URL;)V"
+       ],
+       "units": "770100000b00"
+      },
+      {
+       "after": false,
+       "at": 17,
+       "code_off": 6494660,
+       "length": 3,
+       "note": "url check before java.net.URL.openConnection",
+       "original_sha256": "13647ebccc8b8009d1ed64d987eff8968305cb4edba3197f98d1015d9dcd29f7",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->url(Ljava/net/URL;)V"
+       ],
+       "units": "770100000600"
+      },
+      {
+       "after": true,
+       "at": 10,
+       "code_off": 6504324,
+       "length": 3,
+       "note": "webView check after android.webkit.WebView.<init>",
+       "original_sha256": "cd31c7a208729fe8983e33abd9e181a69d47d0d5546650fed651f28dc639a7fa",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->webView(Ljava/lang/Object;)V"
+       ],
+       "units": "770100000000"
+      },
+      {
+       "after": false,
+       "at": 4,
+       "code_off": 6507936,
+       "length": 3,
+       "note": "web check before android.webkit.WebView.loadUrl",
+       "original_sha256": "6b4cfc404652dd0927d402dcb360323b9e2c33bff824f99df1dd8e5148691b6f",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->web(Ljava/lang/Object;Ljava/lang/String;)V"
+       ],
+       "units": "770200000000"
+      },
+      {
+       "after": false,
+       "at": 30,
+       "code_off": 6508512,
+       "length": 3,
+       "note": "web check before android.webkit.WebView.loadUrl",
+       "original_sha256": "8b66d420945126f0a27b046cf98869895273be57b2252fe1c3829b809c666630",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->web(Ljava/lang/Object;Ljava/lang/String;)V"
+       ],
+       "units": "770200000400"
+      },
+      {
+       "after": false,
+       "at": 25,
+       "code_off": 6508792,
+       "length": 3,
+       "note": "web check before android.webkit.WebView.loadUrl",
+       "original_sha256": "85b4209952df8ddcd936f5d2d22317436db91750eced150c49bafe1e85a58dca",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->web(Ljava/lang/Object;Ljava/lang/String;)V"
+       ],
+       "units": "770200000300"
+      },
+      {
+       "after": false,
+       "at": 4,
+       "code_off": 6516100,
+       "length": 3,
+       "note": "web check before android.webkit.WebView.loadUrl",
+       "original_sha256": "6b4cfc404652dd0927d402dcb360323b9e2c33bff824f99df1dd8e5148691b6f",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->web(Ljava/lang/Object;Ljava/lang/String;)V"
+       ],
+       "units": "770200000000"
+      },
+      {
+       "after": false,
+       "at": 29,
+       "code_off": 6516708,
+       "length": 3,
+       "note": "web check before android.webkit.WebView.loadUrl",
+       "original_sha256": "8b66d420945126f0a27b046cf98869895273be57b2252fe1c3829b809c666630",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->web(Ljava/lang/Object;Ljava/lang/String;)V"
+       ],
+       "units": "770200000400"
+      },
+      {
+       "after": false,
+       "at": 22,
+       "code_off": 6517180,
+       "length": 3,
+       "note": "web check before android.webkit.WebView.loadUrl",
+       "original_sha256": "85b4209952df8ddcd936f5d2d22317436db91750eced150c49bafe1e85a58dca",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->web(Ljava/lang/Object;Ljava/lang/String;)V"
+       ],
+       "units": "770200000300"
+      },
+      {
+       "after": true,
+       "at": 19,
+       "code_off": 7007900,
+       "length": 3,
+       "note": "webView check after android.webkit.WebView.<init>",
+       "original_sha256": "d40c94b28c4a86d93135091c0a4436e59cabf2889490a338a8800f272bd44bc7",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->webView(Ljava/lang/Object;)V"
+       ],
+       "units": "770100000100"
+      },
+      {
+       "after": true,
+       "at": 9,
+       "code_off": 7011100,
+       "length": 3,
+       "note": "webView check after android.webkit.WebView.<init>",
+       "original_sha256": "06eb10927fc6b5b6c48c178137ad3a02275cf490e2ddcb9119e5ad00aa932d97",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->webView(Ljava/lang/Object;)V"
+       ],
+       "units": "770100000000"
+      },
+      {
+       "after": true,
+       "at": 19,
+       "code_off": 7011716,
+       "length": 3,
+       "note": "webView check after android.webkit.WebView.<init>",
+       "original_sha256": "dec45962bc0c4a17313703c97ea3fa8f3f6bf218260852a09012f5793ce8d5f1",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->webView(Ljava/lang/Object;)V"
+       ],
+       "units": "770100000100"
+      },
+      {
+       "after": false,
+       "at": 39,
+       "code_off": 7051092,
+       "length": 3,
+       "note": "url check before java.net.URL.openConnection",
+       "original_sha256": "e8556d457124a9cde795c01357aba90e2299c943e865376743b66e072f47e875",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->url(Ljava/net/URL;)V"
+       ],
+       "units": "770100000200"
+      },
+      {
+       "after": false,
+       "at": 26,
+       "code_off": 7060788,
+       "length": 3,
+       "note": "url check before java.net.URL.openConnection",
+       "original_sha256": "e8556d457124a9cde795c01357aba90e2299c943e865376743b66e072f47e875",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->url(Ljava/net/URL;)V"
+       ],
+       "units": "770100000200"
+      },
+      {
+       "after": false,
+       "at": 6,
+       "code_off": 7061384,
+       "length": 3,
+       "note": "url check before java.net.URL.openConnection",
+       "original_sha256": "4b382777da97800539bf53a9dad2b7dbe9532bef7de0bb16895c1454371c32f9",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->url(Ljava/net/URL;)V"
+       ],
+       "units": "770100000100"
+      },
+      {
+       "after": true,
+       "at": 6,
+       "code_off": 7073796,
+       "length": 3,
+       "note": "webView check after android.webkit.WebView.<init>",
+       "original_sha256": "2054905f7d601364450dc694e7fe6890daf2f89cbe6ccd4babce6d072846c7e8",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->webView(Ljava/lang/Object;)V"
+       ],
+       "units": "770100000300"
+      },
+      {
+       "after": true,
+       "at": 0,
+       "code_off": 7097208,
+       "length": 3,
+       "note": "webView check after android.webkit.WebView.<init>",
+       "original_sha256": "d05afa1d3cb3ad28ba132da7a781c661dcc76a617ab3e94515e8ec948799190a",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->webView(Ljava/lang/Object;)V"
+       ],
+       "units": "770100000300"
+      },
+      {
+       "after": true,
+       "at": 14,
+       "code_off": 7110904,
+       "length": 3,
+       "note": "webView check after android.webkit.WebView.<init>",
+       "original_sha256": "b38c6a892371bd3aa088f50b00889b5137ee6ee6299420518a40a16610f71ba3",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->webView(Ljava/lang/Object;)V"
+       ],
+       "units": "770100000000"
+      },
+      {
+       "after": false,
+       "at": 46,
+       "code_off": 7110904,
+       "length": 3,
+       "note": "web check before com.ironsource.sdk.controller.OpenUrlActivity.loadUrl",
+       "original_sha256": "2b978b38fb64c5dda26d7331d38976bf7e1b2b9b3fcffe3e8481d2e6c88bb1c9",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->web(Ljava/lang/Object;Ljava/lang/String;)V"
+       ],
+       "units": "712000000400"
+      },
+      {
+       "after": false,
+       "at": 215,
+       "code_off": 7175832,
+       "length": 3,
+       "note": "web check before com.mbridge.msdk.mbsignalcommon.windvane.WindVaneWebView.loadUrl",
+       "original_sha256": "a25bfa714bd130e582c560d5f39f42d36ca9da09fab75b131a84e12129d47d45",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->web(Ljava/lang/Object;Ljava/lang/String;)V"
+       ],
+       "units": "712000007000"
+      },
+      {
+       "after": false,
+       "at": 0,
+       "code_off": 7308100,
+       "length": 3,
+       "note": "url check before java.net.URL.openConnection",
+       "original_sha256": "13647ebccc8b8009d1ed64d987eff8968305cb4edba3197f98d1015d9dcd29f7",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->url(Ljava/net/URL;)V"
+       ],
+       "units": "770100000600"
+      },
+      {
+       "after": false,
+       "at": 118,
+       "code_off": 7456156,
+       "length": 3,
+       "note": "web check before com.tapjoy.TJSplitWebView.loadUrl",
+       "original_sha256": "a9e2ffcce7b1c6ed95bc5db5af176563ce9a9329379f574640a5b8e624bdf4be",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->web(Ljava/lang/Object;Ljava/lang/String;)V"
+       ],
+       "units": "770200000000"
+      },
+      {
+       "after": false,
+       "at": 49,
+       "code_off": 7457064,
+       "length": 3,
+       "note": "web check before android.webkit.WebView.loadUrl",
+       "original_sha256": "15ed9c62d6ee469b83a0984c29120290781b1f6194eddc26fd114e7674590b3c",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->web(Ljava/lang/Object;Ljava/lang/String;)V"
+       ],
+       "units": "712000000300"
+      },
+      {
+       "after": false,
+       "at": 35,
+       "code_off": 7469780,
+       "length": 3,
+       "note": "web check before android.webkit.WebView.loadDataWithBaseURL",
+       "original_sha256": "0119a070599eb14ffcab5b9c5a782e6272db057ac8baa6a7ff675500a4c0e7ff",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->web(Ljava/lang/Object;Ljava/lang/String;)V"
+       ],
+       "units": "770200000200"
+      },
+      {
+       "after": false,
+       "at": 7,
+       "code_off": 7471552,
+       "length": 3,
+       "note": "web check before android.webkit.WebView.loadUrl",
+       "original_sha256": "1fa394eaf9984cba4deb9add07056bfe3ea794f1fc2c9c0020f2bb7b0ae07204",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->web(Ljava/lang/Object;Ljava/lang/String;)V"
+       ],
+       "units": "770200000100"
+      },
+      {
+       "after": false,
+       "at": 145,
+       "code_off": 7472760,
+       "length": 3,
+       "note": "web check before android.webkit.WebView.loadDataWithBaseURL",
+       "original_sha256": "58e42d6378e2b6377d667a2232fe4a4a21d785b62f8168596ec8c32822bbbc8f",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->web(Ljava/lang/Object;Ljava/lang/String;)V"
+       ],
+       "units": "770200000500"
+      },
+      {
+       "after": false,
+       "at": 151,
+       "code_off": 7472760,
+       "length": 3,
+       "note": "web check before android.webkit.WebView.loadUrl",
+       "original_sha256": "25c1d83e3da0ffe6b6f6986b978adaa97be5e37469b5e290290a7adf96e2a34c",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->web(Ljava/lang/Object;Ljava/lang/String;)V"
+       ],
+       "units": "712000006000"
+      },
+      {
+       "after": false,
+       "at": 12,
+       "code_off": 7473164,
+       "length": 3,
+       "note": "web check before android.webkit.WebView.loadUrl",
+       "original_sha256": "84b572ce80444c40f30e29e840e6e25e2e6559c8a37f493afdbe26afa646a1d3",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->web(Ljava/lang/Object;Ljava/lang/String;)V"
+       ],
+       "units": "712000002000"
+      },
+      {
+       "after": false,
+       "at": 208,
+       "code_off": 7478104,
+       "length": 3,
+       "note": "url check before java.net.URL.openConnection",
+       "original_sha256": "df5ff429f4b897c449f7258ac799aa70acc669a82a14554cf1fd7cd87a8607e6",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->url(Ljava/net/URL;)V"
+       ],
+       "units": "770100000700"
+      },
+      {
+       "after": false,
+       "at": 20,
+       "code_off": 7559168,
+       "length": 3,
+       "note": "url check before java.net.URL.openConnection",
+       "original_sha256": "b6215bf1c4a02e1922e49d42d7e0eed1066e5404f624e6e2204d3b628fb92b63",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->url(Ljava/net/URL;)V"
+       ],
+       "units": "770100000000"
+      },
+      {
+       "after": false,
+       "at": 75,
+       "code_off": 7559168,
+       "length": 3,
+       "note": "url check before java.net.URL.openConnection",
+       "original_sha256": "b6215bf1c4a02e1922e49d42d7e0eed1066e5404f624e6e2204d3b628fb92b63",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->url(Ljava/net/URL;)V"
+       ],
+       "units": "770100000000"
+      },
+      {
+       "after": false,
+       "at": 4,
+       "code_off": 7561372,
+       "length": 3,
+       "note": "lookup check before java.net.InetAddress.getByName",
+       "original_sha256": "e802812e7675f73684be6436eebd88c73dca6868f43ead73bac8618333a0a12a",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->lookup(Ljava/lang/String;)V"
+       ],
+       "units": "770100000000"
+      },
+      {
+       "after": true,
+       "at": 2,
+       "code_off": 7607676,
+       "length": 3,
+       "note": "webView check after android.webkit.WebView.<init>",
+       "original_sha256": "cd31c7a208729fe8983e33abd9e181a69d47d0d5546650fed651f28dc639a7fa",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->webView(Ljava/lang/Object;)V"
+       ],
+       "units": "770100000000"
+      },
+      {
+       "after": true,
+       "at": 5,
+       "code_off": 7619200,
+       "length": 3,
+       "note": "webView check after android.webkit.WebView.<init>",
+       "original_sha256": "b38c6a892371bd3aa088f50b00889b5137ee6ee6299420518a40a16610f71ba3",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->webView(Ljava/lang/Object;)V"
+       ],
+       "units": "770100000000"
+      },
+      {
+       "after": false,
+       "at": 21,
+       "code_off": 7619324,
+       "length": 3,
+       "note": "web check before android.webkit.WebView.loadUrl",
+       "original_sha256": "6b4cfc404652dd0927d402dcb360323b9e2c33bff824f99df1dd8e5148691b6f",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->web(Ljava/lang/Object;Ljava/lang/String;)V"
+       ],
+       "units": "770200000000"
+      },
+      {
+       "after": false,
+       "at": 56,
+       "code_off": 7619492,
+       "length": 3,
+       "note": "web check before android.webkit.WebView.loadUrl",
+       "original_sha256": "8dab946cd55d773cd6a022c7e6ffacc04d972c0d47251b31554c1ff7dd0142ef",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->web(Ljava/lang/Object;Ljava/lang/String;)V"
+       ],
+       "units": "712000004000"
+      },
+      {
+       "after": true,
+       "at": 4,
+       "code_off": 7626764,
+       "length": 3,
+       "note": "webView check after android.webkit.WebView.<init>",
+       "original_sha256": "cd31c7a208729fe8983e33abd9e181a69d47d0d5546650fed651f28dc639a7fa",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->webView(Ljava/lang/Object;)V"
+       ],
+       "units": "770100000000"
+      },
+      {
+       "after": false,
+       "at": 34,
+       "code_off": 7626852,
+       "length": 3,
+       "note": "web check before android.webkit.WebView.loadUrl",
+       "original_sha256": "4a4d772c96bec622b582216ece8b4b88fd706daf8de3add058ec56d513b87a15",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->web(Ljava/lang/Object;Ljava/lang/String;)V"
+       ],
+       "units": "712000008900"
+      },
+      {
+       "after": false,
+       "at": 75,
+       "code_off": 7626852,
+       "length": 3,
+       "note": "url check before java.net.URL.openStream",
+       "original_sha256": "4ed10145961eaa739b11fc10aa5fa68da222f9335c86294d8f12384b4fe8d870",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->url(Ljava/net/URL;)V"
+       ],
+       "units": "770100000000"
+      },
+      {
+       "after": false,
+       "at": 119,
+       "code_off": 7626852,
+       "length": 3,
+       "note": "web check before android.webkit.WebView.loadDataWithBaseURL",
+       "original_sha256": "7d0954ca55b28c846d3e28c6b6cec8dca17d8fd824eb1033656d0f99925e1c63",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->web(Ljava/lang/Object;Ljava/lang/String;)V"
+       ],
+       "units": "770200000100"
+      },
+      {
+       "after": false,
+       "at": 63,
+       "code_off": 7627300,
+       "length": 3,
+       "note": "web check before android.webkit.WebView.loadUrl",
+       "original_sha256": "119fb8e20b927a43aae6ae8c1f0f6db9e870ab04b2568e52d90e198c7f4cbeb7",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->web(Ljava/lang/Object;Ljava/lang/String;)V"
+       ],
+       "units": "712000000100"
+      },
+      {
+       "after": false,
+       "at": 0,
+       "code_off": 7873296,
+       "length": 3,
+       "note": "address check before java.net.Socket.connect",
+       "original_sha256": "f1d785e4ad40a3c5f53ea185fa6b461b29d935a843515525ae17c80ed359c91b",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->address(Ljava/net/SocketAddress;)V"
+       ],
+       "units": "770100000200"
+      }
+     ],
+     "length": 8264944,
+     "replace": [],
+     "sha256": "ec0538edb43e71c5fafa938d4e8b4aa5ed06d9d31d96fd7e75223f7d247c2446"
+    },
+    "classes5.dex": {
+     "insert": [
+      {
+       "after": false,
+       "at": 5,
+       "code_off": 4681308,
+       "length": 3,
+       "note": "url check before java.net.URL.openConnection",
+       "original_sha256": "87f9a70b7f0ec8e1a3aed8d581a2ca349dd5bfbeb07e5b3d093573370576cf59",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->url(Ljava/net/URL;)V"
+       ],
+       "units": "770100000a00"
+      },
+      {
+       "after": false,
+       "at": 8,
+       "code_off": 4709376,
+       "length": 3,
+       "note": "url check before java.net.URL.openConnection",
+       "original_sha256": "a6bf0a207063da20b68721c10ffa3a89c173036316ee8a8d82e2a0e13205708f",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->url(Ljava/net/URL;)V"
+       ],
+       "units": "770100000000"
+      },
+      {
+       "after": false,
+       "at": 0,
+       "code_off": 4709536,
+       "length": 3,
+       "note": "url check before java.net.URL.openConnection",
+       "original_sha256": "2ff4c589e828963f56835ff360cf31a1f439d6f10a5e9ee63d00beb2413f01c1",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->url(Ljava/net/URL;)V"
+       ],
+       "units": "770100000100"
+      },
+      {
+       "after": false,
+       "at": 16,
+       "code_off": 5186572,
+       "length": 3,
+       "note": "web check before android.webkit.WebView.loadUrl",
+       "original_sha256": "789210880857c3455561174a57a69b4c299ac91cf26034307ea933ba4ed85cb7",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->web(Ljava/lang/Object;Ljava/lang/String;)V"
+       ],
+       "units": "770200000000"
+      },
+      {
+       "after": false,
+       "at": 12,
+       "code_off": 5187200,
+       "length": 3,
+       "note": "web check before android.webkit.WebView.loadDataWithBaseURL",
+       "original_sha256": "5bc75979c7f2776054180fa89be426ba183939e2ba2b3e0634b6c29ed4685d0c",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->web(Ljava/lang/Object;Ljava/lang/String;)V"
+       ],
+       "units": "770200000000"
+      },
+      {
+       "after": false,
+       "at": 32,
+       "code_off": 5187248,
+       "length": 3,
+       "note": "web check before android.webkit.WebView.loadDataWithBaseURL",
+       "original_sha256": "5bc75979c7f2776054180fa89be426ba183939e2ba2b3e0634b6c29ed4685d0c",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->web(Ljava/lang/Object;Ljava/lang/String;)V"
+       ],
+       "units": "770200000000"
+      },
+      {
+       "after": false,
+       "at": 8,
+       "code_off": 5113340,
+       "length": 3,
+       "note": "url check before java.net.URL.openStream",
+       "original_sha256": "870e9c347ce47c3ee01c523f52cfc1d918072c4eb3955e613539b1c22298ed46",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->url(Ljava/net/URL;)V"
+       ],
+       "units": "770100000100"
+      },
+      {
+       "after": true,
+       "at": 2,
+       "code_off": 5116780,
+       "length": 3,
+       "note": "webView check after android.webkit.WebView.<init>",
+       "original_sha256": "5bff756b7510a4c54223f6be939aa083179ff8ad1e228391daab0e2e6459b02d",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->webView(Ljava/lang/Object;)V"
+       ],
+       "units": "770100000000"
+      },
+      {
+       "after": true,
+       "at": 0,
+       "code_off": 5196656,
+       "length": 3,
+       "note": "webView check after android.webkit.WebView.<init>",
+       "original_sha256": "e9292f1371c2286ef15db86410a144837adcb40ef74bdad79b2abf560b9a028b",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->webView(Ljava/lang/Object;)V"
+       ],
+       "units": "770100000300"
+      },
+      {
+       "after": false,
+       "at": 91,
+       "code_off": 5197212,
+       "length": 3,
+       "note": "web check before com.explorestack.iab.mraid.j.loadUrl",
+       "original_sha256": "4e2095e7875034ffcab37c36cdd12fe372a5308485c3ed3a860f5919cb9d23d4",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->web(Ljava/lang/Object;Ljava/lang/String;)V"
+       ],
+       "units": "770200000300"
+      },
+      {
+       "after": false,
+       "at": 8,
+       "code_off": 5197452,
+       "length": 3,
+       "note": "web check before com.explorestack.iab.mraid.j.loadUrl",
+       "original_sha256": "b7f0da3d7035aa182f1187bb72c118653f1d08580232b4a8459d16796315040c",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->web(Ljava/lang/Object;Ljava/lang/String;)V"
+       ],
+       "units": "712000000300"
+      },
+      {
+       "after": true,
+       "at": 167,
+       "code_off": 5261496,
+       "length": 3,
+       "note": "webView check after android.webkit.WebView.<init>",
+       "original_sha256": "76290014d86dfb516466449f0120bdc0e6f651d85fe6c356a60dd6d031dc5d3d",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->webView(Ljava/lang/Object;)V"
+       ],
+       "units": "770100000300"
+      },
+      {
+       "after": false,
+       "at": 150,
+       "code_off": 5262140,
+       "length": 3,
+       "note": "web check before android.webkit.WebView.loadDataWithBaseURL",
+       "original_sha256": "67c23388047c197ab89297b7beb4db23980b7e413a8bf084911b16e6b7759ef6",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->web(Ljava/lang/Object;Ljava/lang/String;)V"
+       ],
+       "units": "770200000200"
+      },
+      {
+       "after": false,
+       "at": 174,
+       "code_off": 5262140,
+       "length": 3,
+       "note": "web check before android.webkit.WebView.loadUrl",
+       "original_sha256": "cdb6793b561b8e60929726a8b4f1fea2219f8fd6adb055880c3579d57404d784",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->web(Ljava/lang/Object;Ljava/lang/String;)V"
+       ],
+       "units": "712000003900"
+      },
+      {
+       "after": false,
+       "at": 236,
+       "code_off": 5262140,
+       "length": 3,
+       "note": "web check before android.webkit.WebView.loadUrl",
+       "original_sha256": "cdb6793b561b8e60929726a8b4f1fea2219f8fd6adb055880c3579d57404d784",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->web(Ljava/lang/Object;Ljava/lang/String;)V"
+       ],
+       "units": "712000003900"
+      },
+      {
+       "after": false,
+       "at": 0,
+       "code_off": 5479500,
+       "length": 3,
+       "note": "url check before java.net.URL.openConnection",
+       "original_sha256": "2ff4c589e828963f56835ff360cf31a1f439d6f10a5e9ee63d00beb2413f01c1",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->url(Ljava/net/URL;)V"
+       ],
+       "units": "770100000100"
+      },
+      {
+       "after": false,
+       "at": 36,
+       "code_off": 5722744,
+       "length": 3,
+       "note": "url check before java.net.URL.openConnection",
+       "original_sha256": "53610edf7b22e20c6309f69e6b03510f9e5527cd31cfed891c077cdb13b12707",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->url(Ljava/net/URL;)V"
+       ],
+       "units": "770100000200"
+      },
+      {
+       "after": false,
+       "at": 2,
+       "code_off": 5731492,
+       "length": 3,
+       "note": "host check before javax.net.ssl.SSLSocketFactory.createSocket",
+       "original_sha256": "c7ba2f01592cad1835d34660e202d7a807b023c9ce2e9e1e2f33b7484f2d84a8",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->host(Ljava/lang/String;)V"
+       ],
+       "units": "770100000200"
+      },
+      {
+       "after": false,
+       "at": 2,
+       "code_off": 5731528,
+       "length": 3,
+       "note": "host check before javax.net.ssl.SSLSocketFactory.createSocket",
+       "original_sha256": "54ff5870463fe432ef87164b07fdb8dae12526b98d0123260f6323f378a340eb",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->host(Ljava/lang/String;)V"
+       ],
+       "units": "770100000200"
+      },
+      {
+       "after": false,
+       "at": 2,
+       "code_off": 5731564,
+       "length": 3,
+       "note": "inet check before javax.net.ssl.SSLSocketFactory.createSocket",
+       "original_sha256": "1f19c9b33f56af511c6f30ebc85cc674de2ec7f9ca3fdb2f45a0d521984bbec6",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->inet(Ljava/net/InetAddress;)V"
+       ],
+       "units": "770100000200"
+      },
+      {
+       "after": false,
+       "at": 2,
+       "code_off": 5731600,
+       "length": 3,
+       "note": "inet check before javax.net.ssl.SSLSocketFactory.createSocket",
+       "original_sha256": "9012f88230f22e9f83fe60ed580d125b9a1511e64f3c0314c916d21deb2d9ab1",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->inet(Ljava/net/InetAddress;)V"
+       ],
+       "units": "770100000200"
+      },
+      {
+       "after": false,
+       "at": 43,
+       "code_off": 5732344,
+       "length": 3,
+       "note": "url check before java.net.URL.openConnection",
+       "original_sha256": "a6bf0a207063da20b68721c10ffa3a89c173036316ee8a8d82e2a0e13205708f",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->url(Ljava/net/URL;)V"
+       ],
+       "units": "770100000000"
+      },
+      {
+       "after": false,
+       "at": 15,
+       "code_off": 5743872,
+       "length": 3,
+       "note": "url check before java.net.URL.openConnection",
+       "original_sha256": "53610edf7b22e20c6309f69e6b03510f9e5527cd31cfed891c077cdb13b12707",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->url(Ljava/net/URL;)V"
+       ],
+       "units": "770100000200"
+      },
+      {
+       "after": true,
+       "at": 10,
+       "code_off": 5745404,
+       "length": 3,
+       "note": "webView check after android.webkit.WebView.<init>",
+       "original_sha256": "ed8c05958871091938e071a1aa08e6f280e9b0bed3e850cd17bfd69d46366516",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->webView(Ljava/lang/Object;)V"
+       ],
+       "units": "770100000300"
+      },
+      {
+       "after": false,
+       "at": 18,
+       "code_off": 5747564,
+       "length": 3,
+       "note": "url check before java.net.URL.openConnection",
+       "original_sha256": "a6bf0a207063da20b68721c10ffa3a89c173036316ee8a8d82e2a0e13205708f",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->url(Ljava/net/URL;)V"
+       ],
+       "units": "770100000000"
+      },
+      {
+       "after": false,
+       "at": 61,
+       "code_off": 5754924,
+       "length": 3,
+       "note": "web check before com.google.android.gms.internal.ads.zzcez.loadUrl",
+       "original_sha256": "9ac483ca99a5fb2416452d68ae2b01a63dcfab6f81ae9560d7f9bbf057629d64",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->web(Ljava/lang/Object;Ljava/lang/String;)V"
+       ],
+       "units": "712000003100"
+      },
+      {
+       "after": false,
+       "at": 4,
+       "code_off": 5755824,
+       "length": 3,
+       "note": "webView check before com.google.android.gms.internal.ads.zzcez.loadData",
+       "original_sha256": "b30dca1469025986c66fe677f5dcb245feb2876f845af3a063a4d99d10777b05",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->webView(Ljava/lang/Object;)V"
+       ],
+       "units": "770100000300"
+      },
+      {
+       "after": false,
+       "at": 9,
+       "code_off": 5755856,
+       "length": 3,
+       "note": "web check before com.google.android.gms.internal.ads.zzcez.loadDataWithBaseURL",
+       "original_sha256": "27c032a6f7f39160141f020d712062b5af95c83491dbcb2f299db1ae153fab07",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->web(Ljava/lang/Object;Ljava/lang/String;)V"
+       ],
+       "units": "770200000000"
+      },
+      {
+       "after": false,
+       "at": 2,
+       "code_off": 5755900,
+       "length": 3,
+       "note": "web check before com.google.android.gms.internal.ads.zzcez.loadUrl",
+       "original_sha256": "218c49df27137ea3abf9149f3a31122f64cb790e299a821ee081cbd272ab811a",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->web(Ljava/lang/Object;Ljava/lang/String;)V"
+       ],
+       "units": "712000002000"
+      },
+      {
+       "after": true,
+       "at": 0,
+       "code_off": 5759684,
+       "length": 3,
+       "note": "webView check after android.webkit.WebView.<init>",
+       "original_sha256": "a58fdc1802bdebd43a40fb78fbd93809ba56fe985c9a842e3f29e54b25901232",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->webView(Ljava/lang/Object;)V"
+       ],
+       "units": "770100000100"
+      },
+      {
+       "after": false,
+       "at": 56,
+       "code_off": 5760344,
+       "length": 3,
+       "note": "web check before android.webkit.WebView.loadDataWithBaseURL",
+       "original_sha256": "05b93240f8bc369d73135c27161d6a144797b033211744a73a253e281de9f0d4",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->web(Ljava/lang/Object;Ljava/lang/String;)V"
+       ],
+       "units": "770200000300"
+      },
+      {
+       "after": false,
+       "at": 44,
+       "code_off": 5760480,
+       "length": 3,
+       "note": "webView check before android.webkit.WebView.loadData",
+       "original_sha256": "1658f3a59dd129f2f5ff352fdecf13fff09cc5a308a09295a18215f219e8cce2",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->webView(Ljava/lang/Object;)V"
+       ],
+       "units": "770100000300"
+      },
+      {
+       "after": false,
+       "at": 83,
+       "code_off": 5760592,
+       "length": 3,
+       "note": "web check before android.webkit.WebView.loadUrl",
+       "original_sha256": "17b821edf6cb1d4805d843114065848efd169b4a2cb4955bfa7bb520907e6eea",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->web(Ljava/lang/Object;Ljava/lang/String;)V"
+       ],
+       "units": "770200000300"
+      },
+      {
+       "after": false,
+       "at": 7,
+       "code_off": 5766528,
+       "length": 3,
+       "note": "web check before com.google.android.gms.internal.ads.zzcfs.loadUrl",
+       "original_sha256": "25bfa8b227319abda94eac6da05df044771858f2f69cd7800450f73853b65415",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->web(Ljava/lang/Object;Ljava/lang/String;)V"
+       ],
+       "units": "770200000100"
+      },
+      {
+       "after": false,
+       "at": 132,
+       "code_off": 5850904,
+       "length": 3,
+       "note": "web check before com.google.android.gms.internal.ads.zzcez.loadUrl",
+       "original_sha256": "218c49df27137ea3abf9149f3a31122f64cb790e299a821ee081cbd272ab811a",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->web(Ljava/lang/Object;Ljava/lang/String;)V"
+       ],
+       "units": "712000002000"
+      },
+      {
+       "after": false,
+       "at": 11,
+       "code_off": 6193532,
+       "length": 3,
+       "note": "url check before java.net.URL.openConnection",
+       "original_sha256": "97416653b3635459deefa3099f9167dda59e2f7eace6982617823c5ecd672537",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->url(Ljava/net/URL;)V"
+       ],
+       "units": "770100000300"
+      },
+      {
+       "after": true,
+       "at": 34,
+       "code_off": 6193532,
+       "length": 3,
+       "note": "webView check after android.webkit.WebView.<init>",
+       "original_sha256": "433102a4048354bfdb719da9706574fbdab269f7a3a9c2789b88447ae01a5abd",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->webView(Ljava/lang/Object;)V"
+       ],
+       "units": "770100000600"
+      },
+      {
+       "after": false,
+       "at": 13,
+       "code_off": 6369280,
+       "length": 3,
+       "note": "url check before java.net.URL.openConnection",
+       "original_sha256": "69f3d6615db40c1cf3893a434a0ff85e70394d39ca6cf73cc2151cd04c30718e",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->url(Ljava/net/URL;)V"
+       ],
+       "units": "770100000400"
+      },
+      {
+       "after": false,
+       "at": 11,
+       "code_off": 6422440,
+       "length": 3,
+       "note": "url check before java.net.URL.openConnection",
+       "original_sha256": "97416653b3635459deefa3099f9167dda59e2f7eace6982617823c5ecd672537",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->url(Ljava/net/URL;)V"
+       ],
+       "units": "770100000300"
+      },
+      {
+       "after": false,
+       "at": 2,
+       "code_off": 6531192,
+       "length": 3,
+       "note": "url check before java.net.URL.openStream",
+       "original_sha256": "9208b10c7c3d95b1b5ccb574fa9dcd332920b39b7d71170bcc04c81ef275b316",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->url(Ljava/net/URL;)V"
+       ],
+       "units": "770100000000"
+      },
+      {
+       "after": false,
+       "at": 79,
+       "code_off": 6617720,
+       "length": 3,
+       "note": "web check before com.helpshift.views.HSWebView.loadDataWithBaseURL",
+       "original_sha256": "a1e14a79b6d25eb6917d3bb8f838ee333bf64df8238cd83e861901a10eb5adcf",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->web(Ljava/lang/Object;Ljava/lang/String;)V"
+       ],
+       "units": "770200000300"
+      },
+      {
+       "after": false,
+       "at": 2,
+       "code_off": 6623244,
+       "length": 3,
+       "note": "host check before javax.net.ssl.SSLSocketFactory.createSocket",
+       "original_sha256": "c7ba2f01592cad1835d34660e202d7a807b023c9ce2e9e1e2f33b7484f2d84a8",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->host(Ljava/lang/String;)V"
+       ],
+       "units": "770100000200"
+      },
+      {
+       "after": false,
+       "at": 2,
+       "code_off": 6623284,
+       "length": 3,
+       "note": "host check before javax.net.ssl.SSLSocketFactory.createSocket",
+       "original_sha256": "54ff5870463fe432ef87164b07fdb8dae12526b98d0123260f6323f378a340eb",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->host(Ljava/lang/String;)V"
+       ],
+       "units": "770100000200"
+      },
+      {
+       "after": false,
+       "at": 2,
+       "code_off": 6623324,
+       "length": 3,
+       "note": "inet check before javax.net.ssl.SSLSocketFactory.createSocket",
+       "original_sha256": "1f19c9b33f56af511c6f30ebc85cc674de2ec7f9ca3fdb2f45a0d521984bbec6",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->inet(Ljava/net/InetAddress;)V"
+       ],
+       "units": "770100000200"
+      },
+      {
+       "after": false,
+       "at": 2,
+       "code_off": 6623364,
+       "length": 3,
+       "note": "inet check before javax.net.ssl.SSLSocketFactory.createSocket",
+       "original_sha256": "9012f88230f22e9f83fe60ed580d125b9a1511e64f3c0314c916d21deb2d9ab1",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->inet(Ljava/net/InetAddress;)V"
+       ],
+       "units": "770100000200"
+      },
+      {
+       "after": true,
+       "at": 10,
+       "code_off": 6634772,
+       "length": 3,
+       "note": "webView check after android.webkit.WebView.<init>",
+       "original_sha256": "5bff756b7510a4c54223f6be939aa083179ff8ad1e228391daab0e2e6459b02d",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->webView(Ljava/lang/Object;)V"
+       ],
+       "units": "770100000000"
+      },
+      {
+       "after": true,
+       "at": 10,
+       "code_off": 6645704,
+       "length": 3,
+       "note": "webView check after android.webkit.WebView.<init>",
+       "original_sha256": "5bff756b7510a4c54223f6be939aa083179ff8ad1e228391daab0e2e6459b02d",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->webView(Ljava/lang/Object;)V"
+       ],
+       "units": "770100000000"
+      },
+      {
+       "after": true,
+       "at": 11,
+       "code_off": 6734156,
+       "length": 3,
+       "note": "webView check after android.webkit.WebView.<init>",
+       "original_sha256": "5bff756b7510a4c54223f6be939aa083179ff8ad1e228391daab0e2e6459b02d",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->webView(Ljava/lang/Object;)V"
+       ],
+       "units": "770100000000"
+      },
+      {
+       "after": false,
+       "at": 30,
+       "code_off": 6762560,
+       "length": 3,
+       "note": "url check before java.net.URL.openConnection",
+       "original_sha256": "2ff4c589e828963f56835ff360cf31a1f439d6f10a5e9ee63d00beb2413f01c1",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->url(Ljava/net/URL;)V"
+       ],
+       "units": "770100000100"
+      },
+      {
+       "after": true,
+       "at": 152,
+       "code_off": 6827492,
+       "length": 3,
+       "note": "webView check after android.webkit.WebView.<init>",
+       "original_sha256": "6caf6023bcb80ef8007be860df16dedaf238e57785fecc0467f3b0861740d8da",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->webView(Ljava/lang/Object;)V"
+       ],
+       "units": "770100000000"
+      },
+      {
+       "after": true,
+       "at": 0,
+       "code_off": 6853292,
+       "length": 3,
+       "note": "webView check after android.webkit.WebView.<init>",
+       "original_sha256": "2c901a0c354476edd8e5e7cbcb78bdac8393fe01ad5686c7b683b2ea320e4478",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->webView(Ljava/lang/Object;)V"
+       ],
+       "units": "770100000200"
+      },
+      {
+       "after": true,
+       "at": 0,
+       "code_off": 6853348,
+       "length": 3,
+       "note": "webView check after android.webkit.WebView.<init>",
+       "original_sha256": "717e82c5c3dc64fd78d649570054ad8d3152f2e1c853573d36972d95487a71c5",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->webView(Ljava/lang/Object;)V"
+       ],
+       "units": "770100000200"
+      },
+      {
+       "after": true,
+       "at": 0,
+       "code_off": 6853404,
+       "length": 3,
+       "note": "webView check after android.webkit.WebView.<init>",
+       "original_sha256": "88584aecc2cbcd6749d0c4c5b68ce3914e8b69e4f1328161e8059360bc111cfe",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->webView(Ljava/lang/Object;)V"
+       ],
+       "units": "770100000000"
+      },
+      {
+       "after": false,
+       "at": 2,
+       "code_off": 7025744,
+       "length": 3,
+       "note": "url check before java.net.URL.openConnection",
+       "original_sha256": "a6bf0a207063da20b68721c10ffa3a89c173036316ee8a8d82e2a0e13205708f",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->url(Ljava/net/URL;)V"
+       ],
+       "units": "770100000000"
+      },
+      {
+       "after": false,
+       "at": 4,
+       "code_off": 7025784,
+       "length": 3,
+       "note": "url check before java.net.URL.openConnection",
+       "original_sha256": "69f3d6615db40c1cf3893a434a0ff85e70394d39ca6cf73cc2151cd04c30718e",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->url(Ljava/net/URL;)V"
+       ],
+       "units": "770100000400"
+      },
+      {
+       "after": false,
+       "at": 32,
+       "code_off": 7049588,
+       "length": 3,
+       "note": "url check before java.net.URL.openConnection",
+       "original_sha256": "2ff4c589e828963f56835ff360cf31a1f439d6f10a5e9ee63d00beb2413f01c1",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->url(Ljava/net/URL;)V"
+       ],
+       "units": "770100000100"
+      },
+      {
+       "after": false,
+       "at": 65,
+       "code_off": 7049960,
+       "length": 3,
+       "note": "url check before java.net.URL.openConnection",
+       "original_sha256": "87f9a70b7f0ec8e1a3aed8d581a2ca349dd5bfbeb07e5b3d093573370576cf59",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->url(Ljava/net/URL;)V"
+       ],
+       "units": "770100000a00"
+      },
+      {
+       "after": false,
+       "at": 4,
+       "code_off": 7100696,
+       "length": 3,
+       "note": "web check before android.webkit.WebView.loadUrl",
+       "original_sha256": "789210880857c3455561174a57a69b4c299ac91cf26034307ea933ba4ed85cb7",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->web(Ljava/lang/Object;Ljava/lang/String;)V"
+       ],
+       "units": "770200000000"
+      },
+      {
+       "after": false,
+       "at": 206,
+       "code_off": 7101808,
+       "length": 3,
+       "note": "url check before java.net.URL.openConnection",
+       "original_sha256": "69f3d6615db40c1cf3893a434a0ff85e70394d39ca6cf73cc2151cd04c30718e",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->url(Ljava/net/URL;)V"
+       ],
+       "units": "770100000400"
+      },
+      {
+       "after": true,
+       "at": 20,
+       "code_off": 7145396,
+       "length": 3,
+       "note": "webView check after android.webkit.WebView.<init>",
+       "original_sha256": "e9292f1371c2286ef15db86410a144837adcb40ef74bdad79b2abf560b9a028b",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->webView(Ljava/lang/Object;)V"
+       ],
+       "units": "770100000300"
+      },
+      {
+       "after": false,
+       "at": 83,
+       "code_off": 7146200,
+       "length": 3,
+       "note": "web check before android.webkit.WebView.loadUrl",
+       "original_sha256": "17b821edf6cb1d4805d843114065848efd169b4a2cb4955bfa7bb520907e6eea",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->web(Ljava/lang/Object;Ljava/lang/String;)V"
+       ],
+       "units": "770200000300"
+      },
+      {
+       "after": true,
+       "at": 33,
+       "code_off": 7198992,
+       "length": 3,
+       "note": "webView check after android.webkit.WebView.<init>",
+       "original_sha256": "9db182276939470a134917d577ce2dcb436e1cb0fccc1227b54e837eee9aa625",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->webView(Ljava/lang/Object;)V"
+       ],
+       "units": "770100000000"
+      },
+      {
+       "after": false,
+       "at": 41,
+       "code_off": 7200392,
+       "length": 3,
+       "note": "url check before java.net.URL.openStream",
+       "original_sha256": "9208b10c7c3d95b1b5ccb574fa9dcd332920b39b7d71170bcc04c81ef275b316",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->url(Ljava/net/URL;)V"
+       ],
+       "units": "770100000000"
+      },
+      {
+       "after": false,
+       "at": 81,
+       "code_off": 7200392,
+       "length": 3,
+       "note": "web check before android.webkit.WebView.loadDataWithBaseURL",
+       "original_sha256": "9e68c96e3f22beb809c6539ce0a6f467444ba1dfe6049f371ab947bcb3466e46",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->web(Ljava/lang/Object;Ljava/lang/String;)V"
+       ],
+       "units": "770200000100"
+      },
+      {
+       "after": false,
+       "at": 92,
+       "code_off": 7200728,
+       "length": 3,
+       "note": "web check before android.webkit.WebView.loadUrl",
+       "original_sha256": "c4917ce7b9862fac183036596770154fa6d315837d283e07ff600d2c3b759a21",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->web(Ljava/lang/Object;Ljava/lang/String;)V"
+       ],
+       "units": "712000000800"
+      },
+      {
+       "after": false,
+       "at": 2,
+       "code_off": 7202604,
+       "length": 3,
+       "note": "host check before javax.net.ssl.SSLSocketFactory.createSocket",
+       "original_sha256": "c7ba2f01592cad1835d34660e202d7a807b023c9ce2e9e1e2f33b7484f2d84a8",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->host(Ljava/lang/String;)V"
+       ],
+       "units": "770100000200"
+      },
+      {
+       "after": false,
+       "at": 2,
+       "code_off": 7202648,
+       "length": 3,
+       "note": "host check before javax.net.ssl.SSLSocketFactory.createSocket",
+       "original_sha256": "54ff5870463fe432ef87164b07fdb8dae12526b98d0123260f6323f378a340eb",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->host(Ljava/lang/String;)V"
+       ],
+       "units": "770100000200"
+      },
+      {
+       "after": false,
+       "at": 2,
+       "code_off": 7202692,
+       "length": 3,
+       "note": "inet check before javax.net.ssl.SSLSocketFactory.createSocket",
+       "original_sha256": "1f19c9b33f56af511c6f30ebc85cc674de2ec7f9ca3fdb2f45a0d521984bbec6",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->inet(Ljava/net/InetAddress;)V"
+       ],
+       "units": "770100000200"
+      },
+      {
+       "after": false,
+       "at": 2,
+       "code_off": 7202736,
+       "length": 3,
+       "note": "inet check before javax.net.ssl.SSLSocketFactory.createSocket",
+       "original_sha256": "9012f88230f22e9f83fe60ed580d125b9a1511e64f3c0314c916d21deb2d9ab1",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->inet(Ljava/net/InetAddress;)V"
+       ],
+       "units": "770100000200"
+      },
+      {
+       "after": false,
+       "at": 2,
+       "code_off": 7244160,
+       "length": 3,
+       "note": "address check before javax.net.ssl.SSLSocket.connect",
+       "original_sha256": "bad2e08d852a1acf5084fcf917098c98889c2821f4e88cb8a6a010246419de1e",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->address(Ljava/net/SocketAddress;)V"
+       ],
+       "units": "770100000200"
+      },
+      {
+       "after": false,
+       "at": 2,
+       "code_off": 7244188,
+       "length": 3,
+       "note": "address check before javax.net.ssl.SSLSocket.connect",
+       "original_sha256": "0e277863da110b16c5d13c3ab7532836c6df550982bac5816cb07223ab42053b",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->address(Ljava/net/SocketAddress;)V"
+       ],
+       "units": "770100000200"
+      },
+      {
+       "after": false,
+       "at": 2,
+       "code_off": 7246364,
+       "length": 3,
+       "note": "host check before javax.net.ssl.SSLSocketFactory.createSocket",
+       "original_sha256": "c7ba2f01592cad1835d34660e202d7a807b023c9ce2e9e1e2f33b7484f2d84a8",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->host(Ljava/lang/String;)V"
+       ],
+       "units": "770100000200"
+      },
+      {
+       "after": false,
+       "at": 2,
+       "code_off": 7246404,
+       "length": 3,
+       "note": "host check before javax.net.ssl.SSLSocketFactory.createSocket",
+       "original_sha256": "54ff5870463fe432ef87164b07fdb8dae12526b98d0123260f6323f378a340eb",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->host(Ljava/lang/String;)V"
+       ],
+       "units": "770100000200"
+      },
+      {
+       "after": false,
+       "at": 2,
+       "code_off": 7246444,
+       "length": 3,
+       "note": "inet check before javax.net.ssl.SSLSocketFactory.createSocket",
+       "original_sha256": "1f19c9b33f56af511c6f30ebc85cc674de2ec7f9ca3fdb2f45a0d521984bbec6",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->inet(Ljava/net/InetAddress;)V"
+       ],
+       "units": "770100000200"
+      },
+      {
+       "after": false,
+       "at": 2,
+       "code_off": 7246484,
+       "length": 3,
+       "note": "inet check before javax.net.ssl.SSLSocketFactory.createSocket",
+       "original_sha256": "9012f88230f22e9f83fe60ed580d125b9a1511e64f3c0314c916d21deb2d9ab1",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->inet(Ljava/net/InetAddress;)V"
+       ],
+       "units": "770100000200"
+      },
+      {
+       "after": false,
+       "at": 104,
+       "code_off": 7514088,
+       "length": 3,
+       "note": "url check before java.net.URL.openStream",
+       "original_sha256": "2d334a56276965a06a3f6267b299f2195b8e01aaf5e1f99436a6582a0b6263b8",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->url(Ljava/net/URL;)V"
+       ],
+       "units": "770100000600"
+      },
+      {
+       "after": false,
+       "at": 0,
+       "code_off": 7546864,
+       "length": 3,
+       "note": "address check before java.net.Socket.connect",
+       "original_sha256": "ec3008da7c872fb6f9eaf44e8b18be9fd4c195ce95ba200b1f07b7aa6f03b47a",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->address(Ljava/net/SocketAddress;)V"
+       ],
+       "units": "770100000200"
+      }
+     ],
+     "length": 7946800,
+     "replace": [
+      {
+       "code_off": 7218636,
+       "ins": 2,
+       "length": 88,
+       "note": "triggerEmailEvent hands the email PIN request to the game server",
+       "original_sha256": "8329c1e1f60da496870b93558dfd1c09cf718b35c3b8c3238fbca8079f98d12e",
+       "outs": 1,
+       "refs": [
+        "method:Larcane/netguard/EmailVerification;->emailEvent(Ljava/util/Map;)V"
+       ],
+       "registers": 2,
+       "units": "7110000001000e00"
+      }
+     ],
+     "sha256": "f18fd9c4e32616673f1c37708acd4c07df0633ca4abbd4a16c6053e389105e5d"
+    },
+    "classes6.dex": {
+     "insert": [
+      {
+       "after": false,
+       "at": 7,
+       "code_off": 4644268,
+       "length": 3,
+       "note": "host check before javax.net.ssl.SSLSocketFactory.createSocket",
+       "original_sha256": "7051d73d800f0aa49efab169868179236b23ed649757e3eee11c6a1efcf8ef46",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->host(Ljava/lang/String;)V"
+       ],
+       "units": "770100000200"
+      },
+      {
+       "after": false,
+       "at": 12,
+       "code_off": 4644328,
+       "length": 3,
+       "note": "host check before javax.net.ssl.SSLSocketFactory.createSocket",
+       "original_sha256": "589937659b0188a0267c9c8efe5bf5aa60054d0f6b6879dea28aaf1e3cc4ee93",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->host(Ljava/lang/String;)V"
+       ],
+       "units": "770100000200"
+      },
+      {
+       "after": false,
+       "at": 7,
+       "code_off": 4644396,
+       "length": 3,
+       "note": "inet check before javax.net.ssl.SSLSocketFactory.createSocket",
+       "original_sha256": "743b867097d705f4e75d4dc46f624a5e231768aa9913916d67bc314b187031a3",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->inet(Ljava/net/InetAddress;)V"
+       ],
+       "units": "770100000200"
+      },
+      {
+       "after": false,
+       "at": 12,
+       "code_off": 4644456,
+       "length": 3,
+       "note": "inet check before javax.net.ssl.SSLSocketFactory.createSocket",
+       "original_sha256": "e9dedeccb04c7a15d2a00ad6b0396807af30074995c11c31b1bb7698b5c4689a",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->inet(Ljava/net/InetAddress;)V"
+       ],
+       "units": "770100000200"
+      },
+      {
+       "after": false,
+       "at": 8,
+       "code_off": 4693568,
+       "length": 3,
+       "note": "url check before java.net.URL.openConnection",
+       "original_sha256": "f9fd7e23e4abcd17da2639d24a2cfca10f3254f16d17d09d71b7938b6b434f97",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->url(Ljava/net/URL;)V"
+       ],
+       "units": "770100000000"
+      },
+      {
+       "after": false,
+       "at": 0,
+       "code_off": 5031104,
+       "length": 3,
+       "note": "url check before java.net.URL.openConnection",
+       "original_sha256": "95052270637eb84176f8fddf313b55df3ca081caefc601dbdc464da14299c595",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->url(Ljava/net/URL;)V"
+       ],
+       "units": "770100000100"
+      },
+      {
+       "after": false,
+       "at": 9,
+       "code_off": 5148064,
+       "length": 3,
+       "note": "web check before com.applovin.sdk.AppLovinWebViewActivity.loadUrl",
+       "original_sha256": "a7ced4a95ff85641689f87e2d20079f16b80a22c90113fab6a0246c220737d1e",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->web(Ljava/lang/Object;Ljava/lang/String;)V"
+       ],
+       "units": "770200000200"
+      },
+      {
+       "after": true,
+       "at": 7,
+       "code_off": 5233192,
+       "length": 3,
+       "note": "webView check after android.webkit.WebView.<init>",
+       "original_sha256": "69e2eb0849c6f0ffff5f470da37fa6215dd34cc73256fc10c23f711079ec7713",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->webView(Ljava/lang/Object;)V"
+       ],
+       "units": "770100000100"
+      },
+      {
+       "after": false,
+       "at": 0,
+       "code_off": 5341872,
+       "length": 3,
+       "note": "url check before java.net.URL.openConnection",
+       "original_sha256": "48e434180d3f78c0b3c54eac02fa5e2f572c7adb91103ba2a838013176021d05",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->url(Ljava/net/URL;)V"
+       ],
+       "units": "770100000600"
+      },
+      {
+       "after": false,
+       "at": 67,
+       "code_off": 5396128,
+       "length": 3,
+       "note": "url check before java.net.URL.openConnection",
+       "original_sha256": "48e434180d3f78c0b3c54eac02fa5e2f572c7adb91103ba2a838013176021d05",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->url(Ljava/net/URL;)V"
+       ],
+       "units": "770100000600"
+      },
+      {
+       "after": false,
+       "at": 2,
+       "code_off": 5415732,
+       "length": 3,
+       "note": "host check before javax.net.ssl.SSLSocketFactory.createSocket",
+       "original_sha256": "7051d73d800f0aa49efab169868179236b23ed649757e3eee11c6a1efcf8ef46",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->host(Ljava/lang/String;)V"
+       ],
+       "units": "770100000200"
+      },
+      {
+       "after": false,
+       "at": 2,
+       "code_off": 5415776,
+       "length": 3,
+       "note": "host check before javax.net.ssl.SSLSocketFactory.createSocket",
+       "original_sha256": "589937659b0188a0267c9c8efe5bf5aa60054d0f6b6879dea28aaf1e3cc4ee93",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->host(Ljava/lang/String;)V"
+       ],
+       "units": "770100000200"
+      },
+      {
+       "after": false,
+       "at": 2,
+       "code_off": 5415820,
+       "length": 3,
+       "note": "inet check before javax.net.ssl.SSLSocketFactory.createSocket",
+       "original_sha256": "743b867097d705f4e75d4dc46f624a5e231768aa9913916d67bc314b187031a3",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->inet(Ljava/net/InetAddress;)V"
+       ],
+       "units": "770100000200"
+      },
+      {
+       "after": false,
+       "at": 2,
+       "code_off": 5415864,
+       "length": 3,
+       "note": "inet check before javax.net.ssl.SSLSocketFactory.createSocket",
+       "original_sha256": "e9dedeccb04c7a15d2a00ad6b0396807af30074995c11c31b1bb7698b5c4689a",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->inet(Ljava/net/InetAddress;)V"
+       ],
+       "units": "770100000200"
+      },
+      {
+       "after": true,
+       "at": 0,
+       "code_off": 5568668,
+       "length": 3,
+       "note": "webView check after android.webkit.WebView.<init>",
+       "original_sha256": "733ef80679c32ecb941126a9baf6dbbc978e57afaacc641c0a0641ea9493b423",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->webView(Ljava/lang/Object;)V"
+       ],
+       "units": "770100000000"
+      },
+      {
+       "after": false,
+       "at": 714,
+       "code_off": 5569712,
+       "length": 3,
+       "note": "webView check before android.webkit.WebView.loadData",
+       "original_sha256": "2267772d593c1a6d3533f93ddbf6768768fd18cc9243bb34852b75d88f0e7e1c",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->webView(Ljava/lang/Object;)V"
+       ],
+       "units": "770100000200"
+      },
+      {
+       "after": false,
+       "at": 17,
+       "code_off": 5578632,
+       "length": 3,
+       "note": "lookup check before java.net.InetAddress.getByName",
+       "original_sha256": "81cfdb4541751ff35e1e91739f186c819a19b02ccd5cb8b85ddadbc36c5fea1b",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->lookup(Ljava/lang/String;)V"
+       ],
+       "units": "770100000000"
+      },
+      {
+       "after": false,
+       "at": 14,
+       "code_off": 5601440,
+       "length": 3,
+       "note": "url check before java.net.URL.openConnection",
+       "original_sha256": "ec7fd205d6b92a4a4abd68179d604615de06f50f6d5a82c9f86809f6c5d892c5",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->url(Ljava/net/URL;)V"
+       ],
+       "units": "770100000200"
+      },
+      {
+       "after": false,
+       "at": 27,
+       "code_off": 5631056,
+       "length": 3,
+       "note": "url check before java.net.URL.openConnection",
+       "original_sha256": "ec7fd205d6b92a4a4abd68179d604615de06f50f6d5a82c9f86809f6c5d892c5",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->url(Ljava/net/URL;)V"
+       ],
+       "units": "770100000200"
+      },
+      {
+       "after": false,
+       "at": 6,
+       "code_off": 5788688,
+       "length": 3,
+       "note": "webView check before com.google.android.gms.internal.ads.zzcez.loadData",
+       "original_sha256": "4ebc5f3522acbfa606546faa45ce5df14b4f6f06dae264f529e217091601015f",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->webView(Ljava/lang/Object;)V"
+       ],
+       "units": "770100000000"
+      },
+      {
+       "after": false,
+       "at": 2,
+       "code_off": 5788724,
+       "length": 3,
+       "note": "web check before com.google.android.gms.internal.ads.zzcez.loadUrl",
+       "original_sha256": "d41d78a74f81a5c7773c3b61a0d4feb9d47e437b124f23ac75a97d59b446ac7b",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->web(Ljava/lang/Object;Ljava/lang/String;)V"
+       ],
+       "units": "712000002000"
+      },
+      {
+       "after": false,
+       "at": 6,
+       "code_off": 5788752,
+       "length": 3,
+       "note": "webView check before com.google.android.gms.internal.ads.zzcez.loadData",
+       "original_sha256": "4ebc5f3522acbfa606546faa45ce5df14b4f6f06dae264f529e217091601015f",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->webView(Ljava/lang/Object;)V"
+       ],
+       "units": "770100000000"
+      },
+      {
+       "after": false,
+       "at": 85,
+       "code_off": 5959432,
+       "length": 3,
+       "note": "url check before java.net.URL.openConnection",
+       "original_sha256": "e46acdec7248502b7616ee06ab3c53b374e33f72307d3b52dad5e152557a792b",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->url(Ljava/net/URL;)V"
+       ],
+       "units": "770100000400"
+      },
+      {
+       "after": true,
+       "at": 10,
+       "code_off": 6008248,
+       "length": 3,
+       "note": "webView check after android.webkit.WebView.<init>",
+       "original_sha256": "37a64b33444ee0d6c4709db431dc78fc16a79330594147ad4d83708fd6a4d029",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->webView(Ljava/lang/Object;)V"
+       ],
+       "units": "770100000000"
+      },
+      {
+       "after": false,
+       "at": 0,
+       "code_off": 6068800,
+       "length": 3,
+       "note": "url check before java.net.URL.openConnection",
+       "original_sha256": "18041c59c35d9404ca915ce70fc9bf73a2d867d305951b78827b1f811f2db78e",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->url(Ljava/net/URL;)V"
+       ],
+       "units": "770100000300"
+      },
+      {
+       "after": false,
+       "at": 20,
+       "code_off": 6074588,
+       "length": 3,
+       "note": "lookup check before java.net.InetAddress.getByName",
+       "original_sha256": "81cfdb4541751ff35e1e91739f186c819a19b02ccd5cb8b85ddadbc36c5fea1b",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->lookup(Ljava/lang/String;)V"
+       ],
+       "units": "770100000000"
+      },
+      {
+       "after": false,
+       "at": 60,
+       "code_off": 6134668,
+       "length": 3,
+       "note": "web check before com.google.android.gms.internal.consent_sdk.zzbw.loadDataWithBaseURL",
+       "original_sha256": "0dd607631a9abe156bae4aec4b8859463a790995ebe03a424370981f594fa756",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->web(Ljava/lang/Object;Ljava/lang/String;)V"
+       ],
+       "units": "770200000300"
+      },
+      {
+       "after": true,
+       "at": 0,
+       "code_off": 6137140,
+       "length": 3,
+       "note": "webView check after android.webkit.WebView.<init>",
+       "original_sha256": "37a64b33444ee0d6c4709db431dc78fc16a79330594147ad4d83708fd6a4d029",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->webView(Ljava/lang/Object;)V"
+       ],
+       "units": "770100000000"
+      },
+      {
+       "after": false,
+       "at": 56,
+       "code_off": 6142992,
+       "length": 3,
+       "note": "web check before android.webkit.WebView.loadUrl",
+       "original_sha256": "0c7e1fa0be81a6e0f9a00e7acaa80de49642615cb737d66984446ebdf28d4bba",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->web(Ljava/lang/Object;Ljava/lang/String;)V"
+       ],
+       "units": "770200000300"
+      },
+      {
+       "after": false,
+       "at": 2,
+       "code_off": 6462228,
+       "length": 3,
+       "note": "url check before java.net.URL.openConnection",
+       "original_sha256": "f9fd7e23e4abcd17da2639d24a2cfca10f3254f16d17d09d71b7938b6b434f97",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->url(Ljava/net/URL;)V"
+       ],
+       "units": "770100000000"
+      },
+      {
+       "after": false,
+       "at": 27,
+       "code_off": 6501200,
+       "length": 3,
+       "note": "web check before android.webkit.WebView.loadUrl",
+       "original_sha256": "22164f3a3b3171ed7dbddcdf394fefb6835872fbbdcaa95b2075faa6e0a2a916",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->web(Ljava/lang/Object;Ljava/lang/String;)V"
+       ],
+       "units": "770200000200"
+      },
+      {
+       "after": false,
+       "at": 5,
+       "code_off": 6645428,
+       "length": 3,
+       "note": "url check before java.net.URL.openConnection",
+       "original_sha256": "f9fd7e23e4abcd17da2639d24a2cfca10f3254f16d17d09d71b7938b6b434f97",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->url(Ljava/net/URL;)V"
+       ],
+       "units": "770100000000"
+      },
+      {
+       "after": false,
+       "at": 5,
+       "code_off": 6646128,
+       "length": 3,
+       "note": "url check before java.net.URL.openConnection",
+       "original_sha256": "f9fd7e23e4abcd17da2639d24a2cfca10f3254f16d17d09d71b7938b6b434f97",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->url(Ljava/net/URL;)V"
+       ],
+       "units": "770100000000"
+      },
+      {
+       "after": false,
+       "at": 101,
+       "code_off": 6781516,
+       "length": 3,
+       "note": "url check before java.net.URL.openConnection",
+       "original_sha256": "f9fd7e23e4abcd17da2639d24a2cfca10f3254f16d17d09d71b7938b6b434f97",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->url(Ljava/net/URL;)V"
+       ],
+       "units": "770100000000"
+      },
+      {
+       "after": false,
+       "at": 32,
+       "code_off": 6835180,
+       "length": 3,
+       "note": "url check before java.net.URL.openConnection",
+       "original_sha256": "3f9d53de2496b3496449f1af82421c737b2e80d80a5756a9bb55885a367cebaf",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->url(Ljava/net/URL;)V"
+       ],
+       "units": "770100000500"
+      },
+      {
+       "after": true,
+       "at": 2,
+       "code_off": 6850452,
+       "length": 3,
+       "note": "webView check after android.webkit.WebView.<init>",
+       "original_sha256": "83ea3173a062e3f505a494c813b904f26a28c2dbb60508257af15864498aacdf",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->webView(Ljava/lang/Object;)V"
+       ],
+       "units": "770100000000"
+      },
+      {
+       "after": false,
+       "at": 57,
+       "code_off": 6886556,
+       "length": 3,
+       "note": "web check before com.mbridge.msdk.foundation.webview.BrowserView.loadUrl",
+       "original_sha256": "244d73972c9b7330b1490fa0723ae5d0f6d1c42e63442e07edffa491621d0096",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->web(Ljava/lang/Object;Ljava/lang/String;)V"
+       ],
+       "units": "71200000b200"
+      },
+      {
+       "after": false,
+       "at": 2,
+       "code_off": 6975240,
+       "length": 3,
+       "note": "lookup check before java.net.InetAddress.getAllByName",
+       "original_sha256": "4192daa31554f34105d29efa6615aad639f53ca29bae2ac7ef31c636962a4399",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->lookup(Ljava/lang/String;)V"
+       ],
+       "units": "770100000500"
+      },
+      {
+       "after": false,
+       "at": 0,
+       "code_off": 6990556,
+       "length": 3,
+       "note": "address check before java.net.Socket.connect",
+       "original_sha256": "878ffe79216ffbd49acd35ecd974efbde37b283f206e47b7de258a01ae6f4b1c",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->address(Ljava/net/SocketAddress;)V"
+       ],
+       "units": "770100000200"
+      },
+      {
+       "after": false,
+       "at": 5,
+       "code_off": 7047644,
+       "length": 3,
+       "note": "url check before java.net.URL.openConnection",
+       "original_sha256": "f9fd7e23e4abcd17da2639d24a2cfca10f3254f16d17d09d71b7938b6b434f97",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->url(Ljava/net/URL;)V"
+       ],
+       "units": "770100000000"
+      },
+      {
+       "after": false,
+       "at": 2,
+       "code_off": 7049288,
+       "length": 3,
+       "note": "host check before javax.net.ssl.SSLSocketFactory.createSocket",
+       "original_sha256": "7051d73d800f0aa49efab169868179236b23ed649757e3eee11c6a1efcf8ef46",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->host(Ljava/lang/String;)V"
+       ],
+       "units": "770100000200"
+      },
+      {
+       "after": false,
+       "at": 2,
+       "code_off": 7049328,
+       "length": 3,
+       "note": "host check before javax.net.ssl.SSLSocketFactory.createSocket",
+       "original_sha256": "589937659b0188a0267c9c8efe5bf5aa60054d0f6b6879dea28aaf1e3cc4ee93",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->host(Ljava/lang/String;)V"
+       ],
+       "units": "770100000200"
+      },
+      {
+       "after": false,
+       "at": 2,
+       "code_off": 7049368,
+       "length": 3,
+       "note": "inet check before javax.net.ssl.SSLSocketFactory.createSocket",
+       "original_sha256": "743b867097d705f4e75d4dc46f624a5e231768aa9913916d67bc314b187031a3",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->inet(Ljava/net/InetAddress;)V"
+       ],
+       "units": "770100000200"
+      },
+      {
+       "after": false,
+       "at": 2,
+       "code_off": 7049408,
+       "length": 3,
+       "note": "inet check before javax.net.ssl.SSLSocketFactory.createSocket",
+       "original_sha256": "e9dedeccb04c7a15d2a00ad6b0396807af30074995c11c31b1bb7698b5c4689a",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->inet(Ljava/net/InetAddress;)V"
+       ],
+       "units": "770100000200"
+      },
+      {
+       "after": true,
+       "at": 0,
+       "code_off": 7052764,
+       "length": 3,
+       "note": "webView check after android.webkit.WebView.<init>",
+       "original_sha256": "e8762fabd00a9b1dba6ab3798ec11c252daeb27a348f2718351a55b2373dd3ca",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->webView(Ljava/lang/Object;)V"
+       ],
+       "units": "770100000200"
+      },
+      {
+       "after": true,
+       "at": 0,
+       "code_off": 7052904,
+       "length": 3,
+       "note": "webView check after android.webkit.WebView.<init>",
+       "original_sha256": "572da008a56270164b21d83a778724772c440ff503967364726e7fa23705dbbb",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->webView(Ljava/lang/Object;)V"
+       ],
+       "units": "770100000000"
+      },
+      {
+       "after": false,
+       "at": 16,
+       "code_off": 7069660,
+       "length": 3,
+       "note": "lookup check before java.net.InetAddress.getByName",
+       "original_sha256": "81cfdb4541751ff35e1e91739f186c819a19b02ccd5cb8b85ddadbc36c5fea1b",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->lookup(Ljava/lang/String;)V"
+       ],
+       "units": "770100000000"
+      },
+      {
+       "after": false,
+       "at": 46,
+       "code_off": 7069660,
+       "length": 3,
+       "note": "packet check before java.net.DatagramSocket.send",
+       "original_sha256": "30379d2ca727ae6fdf2a3eebda3182b600bd1524eec302f8805c68dcd249fca7",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->packet(Ljava/net/DatagramPacket;)V"
+       ],
+       "units": "770100000600"
+      },
+      {
+       "after": false,
+       "at": 123,
+       "code_off": 7070908,
+       "length": 3,
+       "note": "web check before android.webkit.WebView.loadUrl",
+       "original_sha256": "2f95ed6da7541345d08d6b14fa304109b7e562dd5dd01b1a2a22e2bbce167e4f",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->web(Ljava/lang/Object;Ljava/lang/String;)V"
+       ],
+       "units": "770200000400"
+      },
+      {
+       "after": false,
+       "at": 11,
+       "code_off": 7082988,
+       "length": 3,
+       "note": "url check before java.net.URL.openConnection",
+       "original_sha256": "f9fd7e23e4abcd17da2639d24a2cfca10f3254f16d17d09d71b7938b6b434f97",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->url(Ljava/net/URL;)V"
+       ],
+       "units": "770100000000"
+      },
+      {
+       "after": true,
+       "at": 6,
+       "code_off": 7096256,
+       "length": 3,
+       "note": "webView check after android.webkit.WebView.<init>",
+       "original_sha256": "37a64b33444ee0d6c4709db431dc78fc16a79330594147ad4d83708fd6a4d029",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->webView(Ljava/lang/Object;)V"
+       ],
+       "units": "770100000000"
+      },
+      {
+       "after": false,
+       "at": 50,
+       "code_off": 7096256,
+       "length": 3,
+       "note": "web check before android.webkit.WebView.loadUrl",
+       "original_sha256": "21a804b0182c86be8159dac275c235f91a463f64f888a5956878680cf85da39c",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->web(Ljava/lang/Object;Ljava/lang/String;)V"
+       ],
+       "units": "770200000000"
+      },
+      {
+       "after": false,
+       "at": 133,
+       "code_off": 7096256,
+       "length": 3,
+       "note": "web check before android.webkit.WebView.loadUrl",
+       "original_sha256": "9bdaa6c181934914bb352f48bfb8ddf9423d43106884875fee61adebb87137d7",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->web(Ljava/lang/Object;Ljava/lang/String;)V"
+       ],
+       "units": "712000001400"
+      },
+      {
+       "after": false,
+       "at": 10,
+       "code_off": 7141324,
+       "length": 3,
+       "note": "url check before java.net.URL.openConnection",
+       "original_sha256": "95052270637eb84176f8fddf313b55df3ca081caefc601dbdc464da14299c595",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->url(Ljava/net/URL;)V"
+       ],
+       "units": "770100000100"
+      },
+      {
+       "after": false,
+       "at": 22,
+       "code_off": 7235056,
+       "length": 3,
+       "note": "url check before java.net.URL.openConnection",
+       "original_sha256": "3f9d53de2496b3496449f1af82421c737b2e80d80a5756a9bb55885a367cebaf",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->url(Ljava/net/URL;)V"
+       ],
+       "units": "770100000500"
+      }
+     ],
+     "length": 7794240,
+     "replace": [
+      {
+       "code_off": 5416900,
+       "ins": 5,
+       "length": 514,
+       "note": "sendRequest answers on the device",
+       "original_sha256": "6d5eed8c6f7da9cda3451a98d9e5abf33db3ea22a64cf187f0cf496d8ce1666c",
+       "outs": 5,
+       "refs": [
+        "method:Ljava/net/URL;->toString()Ljava/lang/String;",
+        "string:/accnt/v1/status",
+        "method:Ljava/lang/String;->contains(Ljava/lang/CharSequence;)Z",
+        "string:{\"status\":{\"code\":2000,\"type\":null,\"errorMessage\":null},\"data\":{\"status\":\"DEL_REC_NOT_FOUND\"}}",
+        "string:/personalization/",
+        "method:Ljava/lang/String;->contains(Ljava/lang/CharSequence;)Z",
+        "string:{\"status\":{\"code\":404,\"errorMessage\":\"No tag exists for the combination of input parameters\"}}",
+        "string:{\"status\":404,\"error\":\"Not Found\"}",
+        "method:Ljava/lang/String;->getBytes()[B",
+        "type:{return}",
+        "method:{return}-><init>(I[BLjava/lang/String;Ljava/lang/Exception;)V"
+       ],
+       "registers": 11,
+       "units": "6e10000007000c051b00000000006e20000005000a00380009001b00000000001302c800290017001b00000000006e20000005000a00380009001b00000000001302c800290007001b0000000000130294016e10000000000c0122000000120312047054000020311100"
+      },
+      {
+       "code_off": 7234776,
+       "ins": 4,
+       "length": 278,
+       "note": "downloadIntoFile answers on the device",
+       "original_sha256": "7c75cabb20d47fc7a54d99fcf1c44fdd98ca8a26b2081e3240566fa7ee79a4d9",
+       "outs": 5,
+       "refs": [
+        "method:Ljava/net/URL;->toString()Ljava/lang/String;",
+        "string:/accnt/v1/status",
+        "method:Ljava/lang/String;->contains(Ljava/lang/CharSequence;)Z",
+        "string:{\"status\":{\"code\":2000,\"type\":null,\"errorMessage\":null},\"data\":{\"status\":\"DEL_REC_NOT_FOUND\"}}",
+        "string:/personalization/",
+        "method:Ljava/lang/String;->contains(Ljava/lang/CharSequence;)Z",
+        "string:{\"status\":{\"code\":404,\"errorMessage\":\"No tag exists for the combination of input parameters\"}}",
+        "string:{\"status\":404,\"error\":\"Not Found\"}",
+        "method:Ljava/lang/String;->getBytes()[B",
+        "type:{return}",
+        "method:Ljava/util/Collections;->emptyMap()Ljava/util/Map;",
+        "method:{return}-><init>(I[BLjava/util/Map;Ljava/lang/Exception;)V"
+       ],
+       "registers": 10,
+       "units": "6e10000006000c051b00000000006e20000005000a00380009001b00000000001302c800290017001b00000000006e20000005000a00380009001b00000000001302c800290007001b0000000000130294016e10000000000c01220000007100000000000c0312047054000020311100"
+      },
+      {
+       "code_off": 7235396,
+       "ins": 6,
+       "length": 473,
+       "note": "sendRequest sends the email verification requests to the game server, answers the others on the device",
+       "original_sha256": "26dff8786d6d691c3a64c547ea57b6475d5a89ce85cfa000fff9ebf7ead105bd",
+       "outs": 5,
+       "refs": [
+        "method:Ljava/net/URL;->toString()Ljava/lang/String;",
+        "string:/gevs/v1/",
+        "method:Ljava/lang/String;->contains(Ljava/lang/CharSequence;)Z",
+        "method:Larcane/netguard/EmailVerification;->send(Ljava/lang/String;Ljava/net/URL;Ljava/util/Map;Ljava/lang/String;)[Ljava/lang/Object;",
+        "type:Ljava/lang/Integer;",
+        "method:Ljava/lang/Integer;->intValue()I",
+        "type:[B",
+        "string:/accnt/v1/status",
+        "method:Ljava/lang/String;->contains(Ljava/lang/CharSequence;)Z",
+        "string:{\"status\":{\"code\":2000,\"type\":null,\"errorMessage\":null},\"data\":{\"status\":\"DEL_REC_NOT_FOUND\"}}",
+        "string:/personalization/",
+        "method:Ljava/lang/String;->contains(Ljava/lang/CharSequence;)Z",
+        "string:{\"status\":{\"code\":404,\"errorMessage\":\"No tag exists for the combination of input parameters\"}}",
+        "string:{\"status\":404,\"error\":\"Not Found\"}",
+        "method:Ljava/lang/String;->getBytes()[B",
+        "type:{return}",
+        "method:Ljava/util/Collections;->emptyMap()Ljava/util/Map;",
+        "method:{return}-><init>(I[BLjava/util/Map;Ljava/lang/Exception;)V"
+       ],
+       "registers": 12,
+       "units": "6e10000007000c051b00000000006e20000005000a00380016007140000076980c001201460200011f0200006e10000002000a021211460100011f01000029002b001b00000000006e20000005000a00380009001b00000000001302c800290017001b00000000006e20000005000a00380009001b00000000001302c800290007001b0000000000130294016e10000000000c01220000007100000000000c0312047054000020311100"
+      },
+      {
+       "code_off": 7250868,
+       "ins": 5,
+       "length": 502,
+       "note": "sendRequest answers on the device",
+       "original_sha256": "3107a24d0a1527ee511c9a7c01559e97b7dd7cdd84601345c056b2c5b70eb5bb",
+       "outs": 5,
+       "refs": [
+        "method:Ljava/net/URL;->toString()Ljava/lang/String;",
+        "string:/accnt/v1/status",
+        "method:Ljava/lang/String;->contains(Ljava/lang/CharSequence;)Z",
+        "string:{\"status\":{\"code\":2000,\"type\":null,\"errorMessage\":null},\"data\":{\"status\":\"DEL_REC_NOT_FOUND\"}}",
+        "string:/personalization/",
+        "method:Ljava/lang/String;->contains(Ljava/lang/CharSequence;)Z",
+        "string:{\"status\":{\"code\":404,\"errorMessage\":\"No tag exists for the combination of input parameters\"}}",
+        "string:{\"status\":404,\"error\":\"Not Found\"}",
+        "method:Ljava/lang/String;->getBytes()[B",
+        "type:{return}",
+        "method:{return}-><init>(I[BLjava/lang/String;Ljava/lang/Exception;)V"
+       ],
+       "registers": 11,
+       "units": "6e10000007000c051b00000000006e20000005000a00380009001b00000000001302c800290017001b00000000006e20000005000a00380009001b00000000001302c800290007001b0000000000130294016e10000000000c0122000000120312047054000020311100"
+      }
+     ],
+     "sha256": "d4d488e962af4515d5efc4d0b34a10fb9f58031c22e9276c56d5fc1886ae4ad9"
+    },
+    "classes7.dex": {
+     "insert": [
+      {
+       "after": false,
+       "at": 4,
+       "code_off": 1384796,
+       "length": 3,
+       "note": "url check before java.net.URL.openConnection",
+       "original_sha256": "7509a75f0c6a8478e84eb073e13fc06f5841d63357153d2c0e782f25c5b23411",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->url(Ljava/net/URL;)V"
+       ],
+       "units": "770100000000"
+      },
+      {
+       "after": false,
+       "at": 0,
+       "code_off": 1386368,
+       "length": 3,
+       "note": "url check before java.net.URL.openStream",
+       "original_sha256": "d56e70b65b29c1434833a1fd196e6f8f95cb854790bea6dbd14e2f40c070d3e4",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->url(Ljava/net/URL;)V"
+       ],
+       "units": "770100000000"
+      },
+      {
+       "after": false,
+       "at": 7,
+       "code_off": 1515492,
+       "length": 3,
+       "note": "url check before java.net.URL.openConnection",
+       "original_sha256": "acbcc5164986acc040f454bd1e73d19a5b326e62ea0dfb2fa226f2a0fcef6251",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->url(Ljava/net/URL;)V"
+       ],
+       "units": "770100000200"
+      },
+      {
+       "after": false,
+       "at": 127,
+       "code_off": 1523228,
+       "length": 3,
+       "note": "url check before java.net.URL.openConnection",
+       "original_sha256": "5f9abe37c2ef04a97a0289e5d92fb58634af40f3bd4492fd6a596c57a4eb357f",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->url(Ljava/net/URL;)V"
+       ],
+       "units": "770100000600"
+      },
+      {
+       "after": false,
+       "at": 44,
+       "code_off": 1524484,
+       "length": 3,
+       "note": "url check before java.net.URL.openConnection",
+       "original_sha256": "bcb1b2efb8002770b0bcfe152e0728eddd4db4d9cb90985ef41b87d98b61f566",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->url(Ljava/net/URL;)V"
+       ],
+       "units": "770100000b00"
+      },
+      {
+       "after": false,
+       "at": 304,
+       "code_off": 1576244,
+       "length": 3,
+       "note": "web check before com.google.android.gms.internal.ads.zzcez.loadUrl",
+       "original_sha256": "2f14c41b403b3ec5b113c4dd2ed536ddef3d05966a60d73bb11f5fa6016dff37",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->web(Ljava/lang/Object;Ljava/lang/String;)V"
+       ],
+       "units": "712000004000"
+      },
+      {
+       "after": false,
+       "at": 321,
+       "code_off": 1576244,
+       "length": 3,
+       "note": "web check before com.google.android.gms.internal.ads.zzcez.loadDataWithBaseURL",
+       "original_sha256": "7fb0c7a1dbb2ddaec11d104733113ad73a7bf4d037df27d8e9f594f723060cb6",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->web(Ljava/lang/Object;Ljava/lang/String;)V"
+       ],
+       "units": "770200000500"
+      },
+      {
+       "after": false,
+       "at": 45,
+       "code_off": 1640544,
+       "length": 3,
+       "note": "webView check before com.google.android.gms.internal.ads.zzcez.loadData",
+       "original_sha256": "aecaf51266eeecb67119f0c1d5f208057f511838b8707d8c2e1f75af790015a2",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->webView(Ljava/lang/Object;)V"
+       ],
+       "units": "770100000100"
+      },
+      {
+       "after": false,
+       "at": 54,
+       "code_off": 1640544,
+       "length": 3,
+       "note": "web check before com.google.android.gms.internal.ads.zzcez.loadDataWithBaseURL",
+       "original_sha256": "e3e482dd14daf2bddda66d1a6a675694f2e4efa7d7a34c7e98580fb150b49742",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->web(Ljava/lang/Object;Ljava/lang/String;)V"
+       ],
+       "units": "770200000100"
+      },
+      {
+       "after": false,
+       "at": 265,
+       "code_off": 1642608,
+       "length": 3,
+       "note": "web check before com.google.android.gms.internal.ads.zzcez.loadUrl",
+       "original_sha256": "fd571d4b4c7eb2ef61d568ee3b6b16843aa5fbb05da9935d3522737c5b6e246d",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->web(Ljava/lang/Object;Ljava/lang/String;)V"
+       ],
+       "units": "71200000ce00"
+      },
+      {
+       "after": false,
+       "at": 81,
+       "code_off": 1651492,
+       "length": 3,
+       "note": "webView check before com.google.android.gms.internal.ads.zzcez.loadData",
+       "original_sha256": "edcd09ab0068ca8bb47d39c30689b56dbef244f38e866addcd1c9bc34325e6af",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->webView(Ljava/lang/Object;)V"
+       ],
+       "units": "770100000100"
+      },
+      {
+       "after": false,
+       "at": 89,
+       "code_off": 1651492,
+       "length": 3,
+       "note": "webView check before com.google.android.gms.internal.ads.zzcez.loadData",
+       "original_sha256": "6117fb12f27aa27c6e4c7871aff6546e242a3af438dd0613e48b31aaef1b3f22",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->webView(Ljava/lang/Object;)V"
+       ],
+       "units": "770100000100"
+      },
+      {
+       "after": false,
+       "at": 42,
+       "code_off": 1655604,
+       "length": 3,
+       "note": "web check before com.google.android.gms.internal.ads.zzcez.loadUrl",
+       "original_sha256": "d7ba7c690de492f564fd80840fbcb9a8dd6dc4b28c6c7b1c686a56f260a35b9e",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->web(Ljava/lang/Object;Ljava/lang/String;)V"
+       ],
+       "units": "712000001400"
+      },
+      {
+       "after": false,
+       "at": 0,
+       "code_off": 1679836,
+       "length": 3,
+       "note": "url check before java.net.URL.openConnection",
+       "original_sha256": "7509a75f0c6a8478e84eb073e13fc06f5841d63357153d2c0e782f25c5b23411",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->url(Ljava/net/URL;)V"
+       ],
+       "units": "770100000000"
+      },
+      {
+       "after": true,
+       "at": 0,
+       "code_off": 1846236,
+       "length": 3,
+       "note": "webView check after android.webkit.WebView.<init>",
+       "original_sha256": "fecaeb2f3abbb807d756068f3dca527b2cc1a5870cb69b7b715d3ab7f8ddbd11",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->webView(Ljava/lang/Object;)V"
+       ],
+       "units": "770100000000"
+      },
+      {
+       "after": true,
+       "at": 0,
+       "code_off": 1846268,
+       "length": 3,
+       "note": "webView check after android.webkit.WebView.<init>",
+       "original_sha256": "d6005f8f5834a380928a0e36a0f31e03307e6afa5d99f181dc6ddc645451fa61",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->webView(Ljava/lang/Object;)V"
+       ],
+       "units": "770100000000"
+      },
+      {
+       "after": true,
+       "at": 0,
+       "code_off": 1846300,
+       "length": 3,
+       "note": "webView check after android.webkit.WebView.<init>",
+       "original_sha256": "661f846bb7687b82c43c6a07c18853939a73263235a75e658dec8d8591e0f86c",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->webView(Ljava/lang/Object;)V"
+       ],
+       "units": "770100000000"
+      },
+      {
+       "after": true,
+       "at": 0,
+       "code_off": 1846332,
+       "length": 3,
+       "note": "webView check after android.webkit.WebView.<init>",
+       "original_sha256": "661f846bb7687b82c43c6a07c18853939a73263235a75e658dec8d8591e0f86c",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->webView(Ljava/lang/Object;)V"
+       ],
+       "units": "770100000000"
+      },
+      {
+       "after": true,
+       "at": 0,
+       "code_off": 1846364,
+       "length": 3,
+       "note": "webView check after android.webkit.WebView.<init>",
+       "original_sha256": "1fce39187823f7ed0d0c0e011f269fcfa4503f7b53847bdf178f9edc54c2134d",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->webView(Ljava/lang/Object;)V"
+       ],
+       "units": "770100000000"
+      },
+      {
+       "after": false,
+       "at": 10,
+       "code_off": 1866312,
+       "length": 3,
+       "note": "url check before java.net.URL.openStream",
+       "original_sha256": "d56e70b65b29c1434833a1fd196e6f8f95cb854790bea6dbd14e2f40c070d3e4",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->url(Ljava/net/URL;)V"
+       ],
+       "units": "770100000000"
+      },
+      {
+       "after": true,
+       "at": 0,
+       "code_off": 1906736,
+       "length": 3,
+       "note": "webView check after android.webkit.WebView.<init>",
+       "original_sha256": "fecaeb2f3abbb807d756068f3dca527b2cc1a5870cb69b7b715d3ab7f8ddbd11",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->webView(Ljava/lang/Object;)V"
+       ],
+       "units": "770100000000"
+      },
+      {
+       "after": true,
+       "at": 0,
+       "code_off": 1906760,
+       "length": 3,
+       "note": "webView check after android.webkit.WebView.<init>",
+       "original_sha256": "d6005f8f5834a380928a0e36a0f31e03307e6afa5d99f181dc6ddc645451fa61",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->webView(Ljava/lang/Object;)V"
+       ],
+       "units": "770100000000"
+      },
+      {
+       "after": true,
+       "at": 0,
+       "code_off": 1906784,
+       "length": 3,
+       "note": "webView check after android.webkit.WebView.<init>",
+       "original_sha256": "661f846bb7687b82c43c6a07c18853939a73263235a75e658dec8d8591e0f86c",
+       "refs": [
+        "method:Larcane/netguard/NetGuard;->webView(Ljava/lang/Object;)V"
+       ],
+       "units": "770100000000"
+      }
+     ],
+     "length": 2068692,
+     "replace": [],
+     "sha256": "ba42b98d0070ff1a9bb16d21b79d8c1b260a0c6367e41d82e0364c6e97003eea"
+    }
+   },
+   "title": "third-party connections cut: only the game server is reached"
   }
  },
- "format": 2,
+ "format": 3,
  "game_lib": "lib/arm64-v8a/libil2cpp.so",
  "lib": {
   "ad_rewards": {
@@ -942,6 +5289,34 @@
      "note": "reward without a video",
      "offset": 18023552,
      "original_sha256": "1182ecd0e7cc40be619a7d2cc7c42c1ec3d7bd3c21fd5eabf93fcb6d3dfdc079"
+    },
+    {
+     "length": 4,
+     "new": "1f2003d5",
+     "note": "no finished interstitial from an ad error",
+     "offset": 18044656,
+     "original_sha256": "0ee7a00ef5a8ff899bfbdbe40946edceea6c38289f05f4f6b8b7ab49366234f4"
+    },
+    {
+     "length": 4,
+     "new": "20000014",
+     "note": "interstitial finishes at once",
+     "offset": 18022216,
+     "original_sha256": "d9c027b58f9fa94092db6d0886ece1639c5c0990e12100d0adb2bab30b601237"
+    },
+    {
+     "length": 4,
+     "new": "2b000014",
+     "note": "no interstitial load",
+     "offset": 18022908,
+     "original_sha256": "ab203c4269a2c3aeee3e78c069208c62aad0f9bab6be7c6a9ffd13a45bbf35c4"
+    },
+    {
+     "length": 4,
+     "new": "2b000014",
+     "note": "no rewarded-video load",
+     "offset": 17998396,
+     "original_sha256": "dfb9bdb2611635be9e920f4bca2f2d3d517384c9ea39a78c30e506d3b41129ee"
     }
    ],
    "title": "ad rewards (no rewarded video)"
@@ -1314,16 +5689,9 @@
      "note": "store products not queried",
      "offset": 18002224,
      "original_sha256": "b1ec0d4963514d66f2717ca8aada434840917342f28d7d9f4fc5b0c7f22c0674"
-    },
-    {
-     "length": 4,
-     "new": "1f2003d5",
-     "note": "account status taken as active",
-     "offset": 20323708,
-     "original_sha256": "c6d00aa7ecbeabef0dff4ad6ddc1dfbb7c97895a5dad495a5ac0572b7cc6f226"
     }
    ],
-   "title": "no waiting for the publisher's services (store catalog, account status)"
+   "title": "no waiting for the publisher's store services (catalog, products)"
   },
   "rate_prompt": {
    "edits": [
@@ -1336,6 +5704,18 @@
     }
    ],
    "title": "rate-now prompt (never shown)"
+  },
+  "redeem_code": {
+   "edits": [
+    {
+     "length": 4,
+     "new": "1f2003d5",
+     "note": "redeem code row stays shown",
+     "offset": 18053924,
+     "original_sha256": "a9b8508868b5dfc57df263cbf4a9d6e05eba219a521f0ba939e3bd594287a436"
+    }
+   ],
+   "title": "Settings' redeem code row (shown)"
   },
   "store_timers": {
    "edits": [

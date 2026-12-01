@@ -11,8 +11,9 @@ device must run the arm64 code), or a directory of re-signed splits for a bundle
 
 This module is a generic applier: what a build changes comes from the patch file (patchfile.py), so a new release
 needs a new patch file, not a new patcher. The patch file holds, per client build (the ELF build-id of
-lib/arm64-v8a/libil2cpp.so), the rules: game library byte edits in named sets and dex byte edits, each checked
-against its original bytes before anything is written; per variant: its package suffix, label, the loopback port its
+lib/arm64-v8a/libil2cpp.so), the rules: game library byte edits in named sets, dex byte edits and code edits
+(dexrewrite.py: instructions inserted, methods replaced; the dex file must be exactly the one the rules were made
+for), byte edits of other entries ("assets"), each checked against its original bytes before anything is written; per variant: its package suffix, label, the loopback port its
 bootstrap config points at, its rule sets, its minimum Android version and its manifest fragment; and the kit (the
 setup screens, the offline runtime's native parts) and the offline variant's server.
 
@@ -31,7 +32,10 @@ Every build also:
 - replaces res/xml/network_security_config.xml with one that trusts no certificate authority and permits plain
   HTTP only to 127.0.0.1 (NSC_XML): the client and its third-party SDKs complete no connection to another host;
 - removes the third-party services from the manifest and turns their collection off (the rules' "manifest"
-  section), and applies the variant's own rule sets (the publisher's services not waited for, analytics upload off);
+  section), and applies the variant's own rule sets (the publisher's store services not waited for, analytics upload
+  off, third-party connections cut: a NetGuard check before every network call of the game's dex files and the
+  publisher SDK's requests answered on the device, dexrewrite.py; Unity's analytics off in the player settings, the
+  "assets" sets); its manifest fragment adds NetGuardProvider, created first (check_first_provider);
 - applies the option sets (OPTION_SETS) that are on: guest login, ad rewards, no rate prompt, store timers, the
   consent dialog answered automatically;
 - keeps the APK's own launcher icon; sets the launcher label (--label) and the package (--package);
@@ -88,7 +92,11 @@ SIGNATURE_FILE = re.compile(r"META-INF/[^/]+\.(SF|MF|RSA|EC|[D]SA)")
 GAME_LIB = "lib/arm64-v8a/libil2cpp.so"
 CONTENT_ASSET = "assets/arcane_content/content.json"
 NOTICES_ASSET = "assets/arcane_notices/THIRD_PARTY_NOTICES.txt"
-RULES_FORMAT = 2  # rules/<build-id>.json: edits carry the original bytes as length + sha256
+# The game server's URL as the app reaches it (the variant's loopback: the offline server, the multiplayer proxy), for
+# the code the patch file adds that talks to it itself (android/common/java/arcane/netguard/EmailVerification).
+SERVER_ASSET = "assets/arcane_net/server"
+RULES_FORMAT = 3  # rules/<build-id>.json: edits carry the original bytes as length + sha256; 3: dex code edits
+# (dexrewrite) and asset byte edits
 
 
 def elf_build_id(so: bytes) -> bytes | None:
@@ -167,31 +175,34 @@ def is_bootstrap(name: str, data: bytes) -> bool:
 # are applied (after the variant's own sets).
 OPTION_SETS = {"guest_login": ("lib", "guest_login"), "ad_rewards": ("lib", "ad_rewards"),
                "skip_rate_prompt": ("lib", "rate_prompt"), "store_timers": ("lib", "store_timers"),
-               "skip_consent": ("dex", "consent")}
+               "redeem_code": ("lib", "redeem_code"), "skip_consent": ("dex", "consent")}
 
 
 @dataclass(frozen=True)
 class Plan:
-    """The rule sets a build applies: game library sets (in order) and dex sets."""
+    """The rule sets a build applies: game library sets (in order), dex sets and asset sets."""
 
     lib: tuple[str, ...] = ()
     dex: tuple[str, ...] = ()
+    assets: tuple[str, ...] = ()
 
     def lib_edits(self, rules: dict) -> list[tuple[str, list[dict]]]:
         return [(rules["lib"][k].get("title", k), rules["lib"][k]["edits"]) for k in self.lib]
 
 
-def plan_for(variant_sets: list[str], options: dict[str, bool], variant_dex_sets: list[str] = ()) -> Plan:
+def plan_for(variant_sets: list[str], options: dict[str, bool], variant_dex_sets: list[str] = (),
+             variant_asset_sets: list[str] = ()) -> Plan:
     lib, dex = list(variant_sets), list(variant_dex_sets)
     for option, (section, name) in OPTION_SETS.items():
         if options.get(option, False):
             (lib if section == "lib" else dex).append(name)
-    return Plan(tuple(lib), tuple(dex))
+    return Plan(tuple(lib), tuple(dex), tuple(variant_asset_sets))
 
 
 def check_plan(plan: Plan, rules: dict) -> None:
     missing = [f"lib/{k}" for k in plan.lib if k not in rules.get("lib", {})]
     missing += [f"dex/{k}" for k in plan.dex if k not in rules.get("dex", {})]
+    missing += [f"assets/{k}" for k in plan.assets if k not in rules.get("assets", {})]
     if missing:
         raise PatchError(f"the patch file's rules for {rules.get('client', '?')} have no {', '.join(missing)}; turn the "
                          "option off or use a patch file that has them")
@@ -611,6 +622,30 @@ def launcher_manifest(text: str, fragment: str) -> str:
     return text
 
 
+# The provider created first in the app's process (the variants' manifest fragments): it routes the process's URL
+# connections through the same check as the game's own network calls (android/common/java/arcane/netguard), so it must
+# come before every SDK's init provider.
+FIRST_PROVIDER = "arcane.netguard.NetGuardProvider"
+
+
+def check_first_provider(text: str) -> None:
+    """FIRST_PROVIDER is in the decoded manifest with an android:initOrder above every other provider's (Android
+    creates a process's providers by descending initOrder; none given = 0)."""
+    orders = {}
+    for m in re.finditer(r"<provider\b[^>]*>", text):
+        name = re.search(r'\sandroid:name="([^"]+)"', m.group(0))
+        order = re.search(r'\sandroid:initOrder="(-?\d+)"', m.group(0))
+        orders.setdefault(name.group(1) if name else "", []).append(int(order.group(1)) if order else 0)
+    mine = orders.pop(FIRST_PROVIDER, [])
+    if len(mine) != 1:
+        raise PatchError(f"the manifest has {len(mine)} {FIRST_PROVIDER}, expected one (the patch file's manifest "
+                         "fragment adds it)")
+    later = [n for n, o in orders.items() if max(o) >= mine[0]]
+    if later:
+        raise PatchError(f"{FIRST_PROVIDER} (initOrder {mine[0]}) is not created first: {', '.join(sorted(later))} "
+                         "has an initOrder as high; raise it in the patch file's manifest fragment")
+
+
 def next_dex_name(apk: Path) -> str:
     with zipfile.ZipFile(apk) as z:
         names = set(z.namelist())
@@ -647,18 +682,75 @@ def offline_entries(base_apk: Path, tmp: Path, server: str, package: str, server
 
 
 def dex_entries(base_apk: Path, plan: Plan, rules: dict) -> dict[str, bytes]:
-    """{dex name: dex} for the dex rule sets of `plan`: byte edits, then the dex header's checksum and signature."""
+    """{dex name: dex} for the dex rule sets of `plan`: byte edits (in place), then code edits (dexrewrite: inserted
+    instructions, replaced methods; the dex file must be exactly the one the rules were made for), then the dex
+    header's checksum and signature."""
     from arcane_patcher import dexpatch
 
     out: dict[str, bytes] = {}
+    code: dict[str, list[tuple[str, dict]]] = {}
     with zipfile.ZipFile(base_apk) as z:
+        originals = {}
         for name in plan.dex:
             rule = rules["dex"][name]
-            for entry, edits in sorted(rule["files"].items()):
+            title = rule.get("title", name)
+            for entry, edits in sorted(rule.get("files", {}).items()):
                 dex = out.get(entry) or z.read(entry)
-                out[entry] = apply_edits(dex, edits, f"{entry} ({rule.get('title', name)})")
-            print(f"{', '.join(sorted(rule['files']))}: {rule.get('title', name)}")
+                out[entry] = apply_edits(dex, edits, f"{entry} ({title})")
+            for entry, spec in sorted(rule.get("code", {}).items()):
+                code.setdefault(entry, []).append((title, spec))
+                originals.setdefault(entry, z.read(entry))
+            print(f"{', '.join(sorted({*rule.get('files', {}), *rule.get('code', {})}))}: {title}")
+    check_code_files(originals, code)
+    out.update(rewrite_all({e: (out.get(e) or originals[e], specs) for e, specs in code.items()}))
     return {entry: dexpatch.Dex(bytearray(dex)).finish() for entry, dex in out.items()}
+
+
+def check_code_files(originals: dict[str, bytes], code: dict[str, list[tuple[str, dict]]]) -> None:
+    """Every dex file a code edit set changes is exactly the one its rules were made for (length and sha256), else
+    PatchError listing each one that is not."""
+    problems = []
+    for entry, specs in sorted(code.items()):
+        for title, spec in specs:
+            data = originals[entry]
+            if len(data) != spec["length"] or hashlib.sha256(data).hexdigest() != spec["sha256"]:
+                problems.append(f"{entry} ({title}): not the dex file the rules were made for")
+    if problems:
+        raise PatchError("the APK does not match the build the patch file's rules were made for:\n  "
+                         + "\n  ".join(problems))
+
+
+def code_edits(specs: list[tuple[str, dict]]) -> tuple[list, list]:
+    """(insertions, replacements) of the code edit sets `specs` of one dex file (dexrewrite)."""
+    from arcane_patcher import dexrewrite as dr
+
+    def code(e: dict):
+        raw = bytes.fromhex(e["units"])
+        return dr.Code(struct.unpack(f"<{len(raw) // 2}H", raw), tuple(e["refs"]))
+
+    inserts = [dr.Insertion(e["code_off"], e["at"], bool(e["after"]), code(e), e["length"], e["original_sha256"])
+               for _, spec in specs for e in spec.get("insert", ())]
+    replaces = [dr.Replacement(e["code_off"], e["length"], e["original_sha256"], e["registers"], e["ins"], e["outs"],
+                               code(e)) for _, spec in specs for e in spec.get("replace", ())]
+    return inserts, replaces
+
+
+def rewrite_all(jobs: dict[str, tuple[bytes, list[tuple[str, dict]]]]) -> dict[str, bytes]:
+    """The dex files of `jobs` with their code edits (about a second per dex file); PatchError listing every dex
+    file whose edits do not apply."""
+    from arcane_patcher import dexrewrite
+
+    out, problems = {}, []
+    for entry, (dex, specs) in sorted(jobs.items()):
+        inserts, replaces = code_edits(specs)
+        try:
+            out[entry] = dexrewrite.rewrite(dex, inserts, replaces)
+        except dexrewrite.DexRewriteError as e:
+            problems.append(f"{entry} ({', '.join(t for t, _ in specs)}): {e}")
+    if problems:
+        raise PatchError("the APK does not match the build the patch file's rules were made for:\n  "
+                         + "\n  ".join(problems))
+    return out
 
 
 # --- variants ------------------------------------------------------------------------------------------------------
@@ -673,6 +765,7 @@ class VariantSpec:
     loopback: str  # the server URL baked into the bootstrap config (a port on the phone)
     lib_sets: tuple[str, ...]  # game library rule sets this variant always applies
     dex_sets: tuple[str, ...]  # dex rule sets this variant always applies
+    asset_sets: tuple[str, ...]  # asset rule sets (byte edits of other entries of the base APK) it always applies
     min_sdk: int  # the result's minimum Android API level (signing: v1 below 24)
     raise_min_sdk: bool  # set android:minSdkVersion to min_sdk
     manifest: str  # the manifest fragment in the patch file
@@ -680,7 +773,8 @@ class VariantSpec:
     @classmethod
     def of(cls, d: dict) -> VariantSpec:
         return cls(d["kind"], d["package_suffix"], d["label"], d["loopback"], tuple(d.get("lib_sets", ())),
-                   tuple(d.get("dex_sets", ())), int(d["min_sdk"]), bool(d.get("raise_min_sdk")), d["manifest"])
+                   tuple(d.get("dex_sets", ())), tuple(d.get("asset_sets", ())), int(d["min_sdk"]),
+                   bool(d.get("raise_min_sdk")), d["manifest"])
 
 
 VARIANT_NAMES = ("offline", "multi")  # the command line's names (the patch file describes each)
@@ -760,31 +854,51 @@ def build_rules(inputs: Inputs, pf) -> tuple[bytes, dict]:
 
 
 def check_inputs(inputs: Inputs, plan: Plan, rules: dict) -> None:
-    """Apply the rule sets of `plan` to the input in memory (nothing is written): PatchError naming every site that
-    does not hold its original bytes. The same checks the build runs, for doctor."""
+    """Apply the byte edits of `plan` to the input in memory and check the files its code edits change (nothing is
+    written): PatchError naming every site or file that does not hold its original bytes. The same checks the build
+    runs first, for doctor."""
     check_plan(plan, rules)
     so = read_game_lib(inputs)
     for title, edits in plan.lib_edits(rules):
         apply_edits(so, edits, f"{GAME_LIB} ({title})")
-    if plan.dex:
-        names = sorted({entry for k in plan.dex for entry in rules["dex"][k]["files"]})
-        with zipfile.ZipFile(inputs.apk) as z:
-            if inputs.bundle:
-                with z.open("base.apk") as f, zipfile.ZipFile(f) as base:
-                    dexes = {n: base.read(n) for n in names}
-            else:
-                dexes = {n: z.read(n) for n in names}
-        for k in plan.dex:
-            rule = rules["dex"][k]
+    sets = [("dex", k) for k in plan.dex] + [("assets", k) for k in plan.assets]
+    names = sorted({entry for section, k in sets for entry in (*rules[section][k].get("files", {}),
+                                                                 *rules[section][k].get("code", {}))})
+    if not names:
+        return
+    with zipfile.ZipFile(inputs.apk) as z:
+        if inputs.bundle:
+            with z.open("base.apk") as f, zipfile.ZipFile(f) as base:
+                files = {n: base.read(n) for n in names}
+        else:
+            files = {n: z.read(n) for n in names}
+    code: dict[str, list[tuple[str, dict]]] = {}
+    for section, k in sets:
+        rule = rules[section][k]
+        for entry, edits in sorted(rule.get("files", {}).items()):
+            apply_edits(files[entry], edits, f"{entry} ({rule.get('title', k)})")
+        for entry, spec in sorted(rule.get("code", {}).items()):
+            code.setdefault(entry, []).append((rule.get("title", k), spec))
+    check_code_files(files, code)
+
+
+def asset_entries(base_apk: Path, plan: Plan, rules: dict) -> dict[str, bytes]:
+    """{entry: bytes} of the base APK's entries the asset rule sets of `plan` change (byte edits)."""
+    out: dict[str, bytes] = {}
+    with zipfile.ZipFile(base_apk) as z:
+        for name in plan.assets:
+            rule = rules["assets"][name]
             for entry, edits in sorted(rule["files"].items()):
-                dexes[entry] = apply_edits(dexes[entry], edits, f"{entry} ({rule.get('title', k)})")
+                out[entry] = apply_edits(out.get(entry) or z.read(entry), edits, f"{entry} ({rule.get('title', name)})")
+            print(f"{', '.join(sorted(rule['files']))}: {rule.get('title', name)}")
+    return out
 
 
 def options_plan(spec: VariantSpec, guest_login: bool = True, ad_rewards: bool = True, skip_rate_prompt: bool = True,
-                 store_timers: bool = True, skip_consent: bool = True) -> Plan:
+                 store_timers: bool = True, skip_consent: bool = True, redeem_code: bool = True) -> Plan:
     return plan_for(list(spec.lib_sets), {"guest_login": guest_login, "ad_rewards": ad_rewards,
                                           "skip_rate_prompt": skip_rate_prompt, "store_timers": store_timers,
-                                          "skip_consent": skip_consent}, list(spec.dex_sets))
+                                          "redeem_code": redeem_code, "skip_consent": skip_consent}, list(spec.dex_sets), list(spec.asset_sets))
 
 
 def customize(tmp: Path, base_apk: Path, splits: dict[str, Path], spec: VariantSpec, server: str, package: str,
@@ -792,9 +906,11 @@ def customize(tmp: Path, base_apk: Path, splits: dict[str, Path], spec: VariantS
     """Entries to add / replace per output APK ("base.apk" = the base / single APK)."""
     extra: dict[str, dict[str, bytes]] = {"base.apk": {}}
     extra["base.apk"].update(dex_entries(base_apk, plan, rules))
+    extra["base.apk"].update(asset_entries(base_apk, plan, rules))
     # the content set the setup screen imports and checks (both variants): the client release and its files' hashes
     extra["base.apk"][CONTENT_ASSET] = (json.dumps(pf.content, indent=1, sort_keys=True) + "\n").encode()
     extra["base.apk"][NOTICES_ASSET] = pf.kit("NOTICES.txt")  # the licenses of the third-party code the build adds
+    extra["base.apk"][SERVER_ASSET] = server_asset(server)
     text, arsc = manifest_text(base_apk)
     old = manifest_package(text)
     if spec.kind == "offline":
@@ -808,7 +924,9 @@ def customize(tmp: Path, base_apk: Path, splits: dict[str, Path], spec: VariantS
 
     def edit(text: str) -> str:
         text = strip_manifest(text, rules.get("manifest", {}))
-        return rebrand_manifest(launcher_manifest(text, fragment), package if package != old else None, label)
+        text = launcher_manifest(text, fragment)
+        check_first_provider(text)
+        return rebrand_manifest(text, package if package != old else None, label)
 
     extra["base.apk"]["AndroidManifest.xml"] = rebuild_manifest(text, arsc, edit,
                                                                 spec.min_sdk if spec.raise_min_sdk else None)
@@ -821,6 +939,11 @@ def customize(tmp: Path, base_apk: Path, splits: dict[str, Path], spec: VariantS
                 mf = z.read("AndroidManifest.xml")
             extra.setdefault(name, {})["AndroidManifest.xml"] = axml_replace_strings(mf, {old: package})
     return extra
+
+
+def server_asset(server: str) -> bytes:
+    """SERVER_ASSET's contents: the server URL without a trailing slash, one line."""
+    return server.rstrip("/").encode() + b"\n"
 
 
 def input_package(inputs: Inputs) -> str:
@@ -882,7 +1005,7 @@ def patch(apk: Path, out: Path, variant: Variant, keystore: Path, label: str | N
           ks_alias: str = DEBUG_ALIAS, package: str | None = None, version_code: int | None = None,
           emulator_zip: Path | None = None, server_dir: Path | None = None, log_level: str | None = None,
           guest_login: bool = True, ad_rewards: bool = True, skip_rate_prompt: bool = True, store_timers: bool = True,
-          skip_consent: bool = True, patch_file=None, allow_unofficial: bool = False,
+          skip_consent: bool = True, redeem_code: bool = True, patch_file=None, allow_unofficial: bool = False,
           env: dict[str, str] | None = None) -> Path:
     """Build `variant` of the input `apk` into `out` (an .apk for a single APK, a directory of splits for a bundle)
     with the rules of a patch file (`patch_file`, default the newest found), signed with `keystore` (password:
@@ -901,7 +1024,7 @@ def patch(apk: Path, out: Path, variant: Variant, keystore: Path, label: str | N
     label = label or spec.label
     inputs = read_inputs(apk)
     build_id, rules = build_rules(inputs, pf)
-    plan = options_plan(spec, guest_login, ad_rewards, skip_rate_prompt, store_timers, skip_consent)
+    plan = options_plan(spec, guest_login, ad_rewards, skip_rate_prompt, store_timers, skip_consent, redeem_code)
     check_plan(plan, rules)
     if spec.kind == "offline" and inputs.bundle and EMBED_ABI_SPLIT not in inputs.members:
         raise PatchError(f"the offline variant needs the arm64 split ({EMBED_ABI_SPLIT}) in {apk}")

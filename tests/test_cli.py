@@ -1,6 +1,5 @@
 """The arcane-patcher command line: arguments reach patch(); a patch file without a server is reported clearly."""
 
-import sys
 from pathlib import Path
 
 import pytest
@@ -77,15 +76,3 @@ def test_offline_without_a_server(tmp_path, monkeypatch, capsys):
     printed = capsys.readouterr().out
     assert "holds no server release" in printed and "--emulator-zip PATH" in printed
     assert not out.parent.exists()
-
-
-def test_output_goes_out_line_by_line_into_a_pipe(monkeypatch):
-    """The window reads a build's output from a pipe as it comes; the packaged program ignores PYTHONUNBUFFERED, so
-    the command line makes its own output line-buffered (else the window showed nothing until the build ended)."""
-    import io
-
-    piped = {name: io.TextIOWrapper(io.BytesIO(), encoding="cp1252") for name in ("stdout", "stderr")}
-    for name, stream in piped.items():
-        monkeypatch.setattr(sys, name, stream)
-    cli.main(["notices"])
-    assert all(stream.line_buffering and stream.encoding == "utf-8" for stream in piped.values())

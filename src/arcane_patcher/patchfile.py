@@ -6,7 +6,7 @@ The patcher program is a generic applier and stays the same between releases; ea
                         the variants, the offline runtime's pinned downloads, the content set's hashes, the
                         server file, the source it was made from, the sha256 of every
                         other file, and an Ed25519 signature over all of it (TRUSTED_KEYS: the release keys)
-  rules/<build-id>.json the byte edits for that client build: game library sets, dex edits (rules.py)
+  rules/<build-id>.json the edits for that client build: game library sets, dex byte and code edits, asset edits
   manifest/<variant>.xml the components and permissions a variant adds to the game's manifest
   kit/                  the setup screens' dex files, the offline interpreter executable, native Python modules
   server/<name>.zip     the server release the offline variant embeds (optional)

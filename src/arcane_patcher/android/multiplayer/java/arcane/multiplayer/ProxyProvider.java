@@ -11,6 +11,7 @@ package arcane.multiplayer;
 
 import arcane.content.DataImport;
 import arcane.content.LocalCdn;
+import arcane.netguard.NetGuard;
 
 import android.app.Activity;
 import android.app.Application;
@@ -44,7 +45,10 @@ public final class ProxyProvider extends ContentProvider {
     public boolean onCreate() {
         Context ctx = getContext();
         ServerUrl saved = saved(ctx);
-        if (saved != null) LoopbackProxy.setUpstream(saved);
+        if (saved != null) {
+            NetGuard.setServer(saved.host);  // the only host besides loopback the app may reach
+            LoopbackProxy.setUpstream(saved);
+        }
         if (DataImport.isImported(ctx)) useImported(ctx);
         if (ctx.getApplicationContext() instanceof Application) {
             ((Application) ctx.getApplicationContext()).registerActivityLifecycleCallbacks(new GameTracker());

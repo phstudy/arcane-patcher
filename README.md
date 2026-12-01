@@ -12,6 +12,25 @@ The patcher runs on your machine, on the APK you supply, and writes the result t
 file of the game's client (see Legal for exactly what a patch file holds). Every variant keeps the APK's own
 launcher icon.
 
+Both variants reach their game server and nothing else (measured on the device: the app's sockets, from the setup
+screen through login and the home screen; before, about 20 other addresses in four minutes):
+
+- Every call in the game's code that opens a connection or looks up a host gets a check in front of it: any host
+  but the game server (the phone itself for the offline variant, the chosen server for the multiplayer one) fails at
+  once, as without network, so the ad, analytics, attribution, crash reporting and push SDKs give up without waiting
+  for a timeout. Web views load from the network only for a page of the game server (the News page). A provider
+  created first in the app's process puts the same check in front of every other web connection of the process.
+- The requests of the publisher's SDK are answered on the phone with what its services answer today: the login waits
+  for the account's deletion status (answered "no deletion record"), and the in-game Settings screen no longer waits
+  up to a minute for the publisher's email service before it shows its EMAIL button.
+- Settings > EMAIL works with the game server, which is the email verification service now (arcane-server sends the
+  PIN by email or to the in-game inbox): the SDK's verification requests (the PIN check, the status) go to the game
+  server with the same path and query, and so does its PIN request, which the SDK sent as a marketing event. Both
+  variants send them to their loopback address (the offline server, or the multiplayer proxy, which forwards them to
+  the chosen server).
+- The SDKs' own switches for what runs outside the app (analytics, advertising id, crash reports, push) are off in
+  the manifest, and Unity's analytics and crash reports are off in the game's player settings.
+
 ## Download
 
 Take the zip for your computer from the releases page and unzip it. Its folder holds the program, the release's patch
@@ -35,9 +54,11 @@ helper: it fills in the command line's options and runs it, and everything it do
 ## Patch files
 
 The program is a generic applier; what a build changes comes from a **patch file**, `arcane-patch-<version>.zip`,
-published with each release. It holds, per supported client build (the game library's ELF build-id), the byte
-edits: the project's own new bytes, each site's current bytes identified by their length and a hash (every site
-is checked against them before anything is written); the
+published with each release. It holds, per supported client build (the game library's ELF build-id), the edits:
+byte edits (the project's own new bytes, each site's current bytes identified by their length and a hash) and code
+edits of the game's dex files (the project's own instructions inserted at a call or replacing a method, each dex file
+and each site identified by its length and a hash); every file and site is checked before anything is written, and an
+APK that differs is refused; the
 variants (package suffix, label, minimum Android version, the manifest components they add); the hashes of the
 client release's content set (the phone checks the imported data against them); the prebuilt setup screens and
 offline runtime parts with their third-party notices (`kit/NOTICES.txt`, also written into every built APK as
@@ -120,6 +141,13 @@ Options:
 
 The other switches are listed by `arcane-patcher build --help`.
 
+The client changes that are on by default, each with a `--no-...` switch to keep the original behaviour:
+`--guest-login` (log in as a guest, no sign-in popup), `--ad-rewards` (rewarded-video placements grant their reward
+without a video), `--skip-rate-prompt` (no store-rating popup), `--store-timers` (timed store cards count down),
+`--redeem-code` (Settings shows its REDEEM CODE row, which the client hid on a remote switch of a service that no
+longer answers; the server takes the codes), `--skip-consent` (the first-launch consent dialog answers without being
+shown).
+
 No real money changes hands: the server refuses purchases with real money and offers packs that were once sold for
 real money for in-game gems instead.
 
@@ -197,10 +225,17 @@ uv run python tools/public_text.py         # the public-text check (also a git h
 
 What a patch file holds is made from:
 
-- `patchdata/rules/<build-id>.json`: the byte edits per client build, written by the maintainer tool
+- `patchdata/rules/<build-id>.json`: the edits per client build, written by the maintainer tool
   `uv run python -m arcane_patcher.rulesgen --apk YOUR.apk` from the patch definitions in `rulesgen.py` (the dex
   edits need the APK, so the rules are committed rather than made in CI); a test checks that the committed rules are
-  what it writes for the v29 APK and that applying them gives the same bytes as the definitions;
+  what it writes for the v29 APK and that applying them gives the same bytes as the definitions. The dex code edits
+  are applied by `dexrewrite.py`, a dex reader / writer in Python (no Java on the user's machine): it adds the ids the
+  new code refers to, renumbers every reference, moves branches, try ranges and line tables with the inserted
+  instructions and writes the file again; a test checks that every dex of the client, written without edits, comes
+  out byte for byte the same, and that with the rules every method means what it meant apart from the edits.
+  `rulesgen` refuses an APK whose set of packages with network calls (`NET_SDKS`), whose publisher SDK request
+  methods or whose email verification calls (the request method and the email event method) differ from what the
+  rules were checked with on a device;
 - `patchdata/variants.json`, `patchdata/manifest/*.xml` (the components each variant adds to the manifest, with
   `{package}` and `{game_activity}` filled in at build time), `patchdata/runtime.json` (the offline runtime's pinned
   downloads), `patchdata/content.json` (the client release's content set: its name and file hashes);
@@ -223,7 +258,8 @@ to it; all are attached to the release.
 - This project is not affiliated with, endorsed or sponsored by the game's developer, its publisher or the owners of
   its characters. All trademarks and game content belong to their owners.
 - The program, its releases and its patch files contain no file of the game's client: a patch file holds the
-  project's own code and data (byte edits that identify the bytes they replace by length and hash, manifest edits,
+  project's own code and data (byte edits that identify the bytes they replace by length and hash, code edits that
+  identify the dex files and sites they change the same way, manifest edits,
   the setup screens, the third-party runtime parts listed in its notices) and the server release the offline
   variant embeds. That server release's `content/` is the server project's server-side data, which the client
   cannot provide (campaign waves, battle setups, event, raid, tower, store and reward definitions describing how the
@@ -237,8 +273,8 @@ to it; all are attached to the release.
 
 Copyright (C) the arcane-patcher contributors. GNU General Public License v3.0 only (see LICENSE). What a build
 writes into the client (the Android setup screens and runtime in `src/arcane_patcher/android/`, the byte edits and
-the code that generates them: `rulesgen.py`, `dexpatch.py`, `patchdata/rules/`, and the manifest and configuration
-edits: `patch.py`, `patchdata/manifest/`) carries an additional permission under GPL section 7 for linking or
+the code that generates and applies them: `rulesgen.py`, `dexpatch.py`, `dexrewrite.py`, `patchdata/rules/`, and the
+manifest and configuration edits: `patch.py`, `patchdata/manifest/`) carries an additional permission under GPL section 7 for linking or
 combining it with the game client it is applied to (`LICENSES/AdditionRef-arcane-client-linking.txt`, SPDX
 `GPL-3.0-only WITH AdditionRef-arcane-client-linking`); it grants no rights to that client. Third-party code: see
 `arcane-patcher notices`, `kit/NOTICES.txt` in a patch file and `assets/arcane_notices/THIRD_PARTY_NOTICES.txt` in a

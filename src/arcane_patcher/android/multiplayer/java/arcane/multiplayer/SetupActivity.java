@@ -10,6 +10,7 @@
 package arcane.multiplayer;
 
 import arcane.content.DataImport;
+import arcane.netguard.NetGuard;
 
 import android.Manifest;
 import android.app.Activity;
@@ -386,6 +387,7 @@ public final class SetupActivity extends Activity {
         scan.setEnabled(false);
         say("Connecting to " + url + "…", false);
         new Thread(() -> {
+            NetGuard.setServer(url.host);  // the address the player chose: the only server the app may reach
             String error = checkDirect(url);
             if (error == null) error = checkRelease(url);
             if (error == null && !restart) {

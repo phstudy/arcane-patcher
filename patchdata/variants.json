@@ -12,7 +12,11 @@
   "raise_min_sdk": true,
   "manifest": "manifest/offline.xml",
   "dex_sets": [
-   "analytics_upload"
+   "analytics_upload",
+   "third_party"
+  ],
+  "asset_sets": [
+   "unity_services"
   ]
  },
  "multi": {
@@ -27,7 +31,11 @@
   "raise_min_sdk": true,
   "manifest": "manifest/multiplayer.xml",
   "dex_sets": [
-   "analytics_upload"
+   "analytics_upload",
+   "third_party"
+  ],
+  "asset_sets": [
+   "unity_services"
   ]
  }
 }

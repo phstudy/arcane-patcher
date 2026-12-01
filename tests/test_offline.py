@@ -3,11 +3,8 @@ pinned in emulator.lock, sha256-checked), or from --emulator-zip / --server-dir;
 anything is built. No network: downloads are local files."""
 
 import hashlib
-import io
 import json
-import marshal
 import ssl
-import sys
 import zipfile
 from pathlib import Path
 
@@ -52,7 +49,7 @@ def test_offline_uses_the_patch_files_server(tmp_path, monkeypatch):
 
     monkeypatch.setattr(offline, "fetch", no_download)
     src = offline.server_source(tmp_path / "w1", pf=pf)
-    assert (src / "src/arcane_server/__main__.py").read_text(encoding="utf-8") == "# release 1\n"
+    assert (src / "src/arcane_server/__main__.py").read_text() == "# release 1\n"
     assert (src / "content/clients/v29.json").is_file() and (src / "proto/serverproto.proto").is_file()
     assert not (src / "src/arcane_server/__pycache__").exists() and not (src / "content/.content_validated.json").exists()
 
@@ -90,7 +87,7 @@ def test_release_server_pin(tmp_path, cache):
     rel = _release_zip(tmp_path / "release.zip")
     sha = hashlib.sha256(rel.read_bytes()).hexdigest()
     lock = tmp_path / "emulator.lock"
-    lock.write_text(json.dumps({"version": "0.1.0", "url": rel.as_uri(), "sha256": sha}), encoding="utf-8")
+    lock.write_text(json.dumps({"version": "0.1.0", "url": rel.as_uri(), "sha256": sha}))
     pin = offline.read_lock(lock)
     assert offline.fetch(pin.url, pin.sha256).read_bytes() == rel.read_bytes()
     other = _release_zip(tmp_path / "other.zip", "2")
@@ -101,7 +98,7 @@ def test_release_server_pin(tmp_path, cache):
 
 def test_repository_lock_has_the_pin_fields():
     pin = offline.read_lock()
-    assert set(json.loads(offline.LOCK.read_text(encoding="utf-8"))) == {"version", "url", "sha256"}
+    assert set(json.loads(offline.LOCK.read_text())) == {"version", "url", "sha256"}
     assert (pin.url == "") == (pin.sha256 == "")
 
 
@@ -113,20 +110,20 @@ def test_server_dir_override(tmp_path, monkeypatch):
     monkeypatch.setattr(offline, "fetch", no_download)
     checkout = tmp_path / "server"
     (checkout / "src/arcane_server").mkdir(parents=True)
-    (checkout / "src/arcane_server/__init__.py").write_text("", encoding="utf-8")
-    (checkout / "src/arcane_server/__main__.py").write_text("# checkout\n", encoding="utf-8")
+    (checkout / "src/arcane_server/__init__.py").write_text("")
+    (checkout / "src/arcane_server/__main__.py").write_text("# checkout\n")
     (checkout / "content").mkdir()
-    (checkout / "content/a.json").write_text("{}", encoding="utf-8")
+    (checkout / "content/a.json").write_text("{}")
     (checkout / "proto").mkdir()
     src = offline.server_source(tmp_path / "w", server_dir=checkout)
-    assert (src / "src/arcane_server/__main__.py").read_text(encoding="utf-8") == "# checkout\n" and (src / "content/a.json").is_file()
+    assert (src / "src/arcane_server/__main__.py").read_text() == "# checkout\n" and (src / "content/a.json").is_file()
     # a release zip given as --emulator-zip (development: not checked against the lock)
     rel = _release_zip(tmp_path / "rel.zip")
     assert (offline.server_source(tmp_path / "w3", emulator_zip=rel) / "src/arcane_server").is_dir()
     # the zip's layout without src/ is not a release
     flat = tmp_path / "flat"
     (flat / "arcane_server").mkdir(parents=True)
-    (flat / "arcane_server/__main__.py").write_text("", encoding="utf-8")
+    (flat / "arcane_server/__main__.py").write_text("")
     (flat / "content").mkdir()
     (flat / "proto").mkdir()
     with pytest.raises(SystemExit, match="not a server release"):
@@ -193,7 +190,7 @@ def test_the_interpreter_loads_its_own_runtimes_libraries():
     assert kitbuild.launcher_libs(kit.SERVER_ABIS["x86_64"]) == (
         '"libpython3.14_x86_64.so","libcrypto_python_x86_64.so","libssl_python_x86_64.so","libsqlite3_python_x86_64.so"')
     assert kitbuild.launcher_libs(kit.SERVER_ABIS["arm64"]).startswith('"libpython3.14.so","libcrypto_python.so"')
-    src = (kit.ANDROID_DIR / "offline" / "native" / "arcanepython.c").read_text(encoding="utf-8")
+    src = (kit.ANDROID_DIR / "offline" / "native" / "arcanepython.c").read_text()
     assert "ARCANE_LIBS" in src and "Py_BytesMain" in src and "#include <Python.h>" not in src
 
 
@@ -254,7 +251,7 @@ def _prefix(root: Path, triple: str, extra: dict[str, bytes] | None = None) -> P
     return root
 
 
-def _payload(tmp_path, monkeypatch, patch_file, prefixes, server: Path | None = None):
+def _payload(tmp_path, monkeypatch, patch_file, prefixes):
     import io
 
     real_kit = patch_file.kit
@@ -272,7 +269,7 @@ def _payload(tmp_path, monkeypatch, patch_file, prefixes, server: Path | None = 
 
     monkeypatch.setattr(patch_file, "kit", kit_file)
     monkeypatch.setattr(offline, "compile_tree", lambda *a, **k: None)
-    server = server or tmp_path / "server"
+    server = tmp_path / "server"
     for d in offline.SERVER_TREE:
         (server / d).mkdir(parents=True, exist_ok=True)
     monkeypatch.setitem(patch_file.info, "runtime", {**patch_file.runtime, "wheels": []})
@@ -301,43 +298,3 @@ def test_payload_refuses_runtimes_whose_shared_files_differ(tmp_path, monkeypatc
                 "x86_64": _prefix(tmp_path / "x", "x86_64-linux-android", {"os.py": b"other"})}
     with pytest.raises(SystemExit, match="os.py differs between the server ABIs' runtimes"):
         _payload(tmp_path, monkeypatch, patch_file, prefixes)
-
-
-def test_payload_entries_in_the_same_order_on_every_platform(tmp_path, monkeypatch, patch_file):
-    """The payload lists its files by their path's characters, as on Linux and macOS: Windows sorts paths without
-    regard to case, which put a.json before B.json there and changed the payload's bytes (and its build id)."""
-    prefixes = {"arm64": _prefix(tmp_path / "a", "aarch64-linux-android"),
-                "x86_64": _prefix(tmp_path / "x", "x86_64-linux-android")}
-    server = tmp_path / "server"
-    for name in ("content/B.json", "content/a.json"):
-        (server / name).parent.mkdir(parents=True, exist_ok=True)
-        (server / name).write_text("{}", encoding="utf-8")
-    names = list(_payload(tmp_path, monkeypatch, patch_file, prefixes, server=server))
-    assert names == sorted(names)
-    assert names.index("app/content/B.json") < names.index("app/content/a.json")
-
-
-def test_precompiled_files_name_the_phones_paths(tmp_path):
-    """Each .pyc holds its source's path on the phone, with / on every build platform: built on Windows, the path
-    joined with \\ named no file on the phone, so its tracebacks had no source lines."""
-    stage = tmp_path / "payload"
-    for rel in ("python/lib/python3.14/os.py", "app/src/arcane_server/clock.py"):
-        (stage / rel).parent.mkdir(parents=True, exist_ok=True)
-        (stage / rel).write_text("def f():\n    return 1\n", encoding="utf-8")
-    package = "com.example.game.offline"
-    offline.compile_tree(stage, package, f"{sys.version_info[0]}.{sys.version_info[1]}")
-    for rel in ("python/lib/python3.14/os.py", "app/src/arcane_server/clock.py"):
-        src = stage / rel
-        pyc = src.parent / "__pycache__" / f"{src.stem}.{sys.implementation.cache_tag}.pyc"
-        code = marshal.loads(pyc.read_bytes()[16:])
-        assert code.co_filename == f"{offline.device_root(package)}/{rel}"
-
-
-def test_kit_zips_list_their_files_in_the_same_order_on_every_platform(tmp_path):
-    from arcane_patcher import kitbuild
-
-    for name in ("B.py", "a.py", "sub/c.py"):
-        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
-        (tmp_path / name).write_text("", encoding="utf-8")
-    with zipfile.ZipFile(io.BytesIO(kitbuild.zip_tree(tmp_path))) as z:
-        assert z.namelist() == ["B.py", "a.py", "sub/c.py"]

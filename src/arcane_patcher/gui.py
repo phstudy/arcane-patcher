@@ -103,10 +103,24 @@ def child_env(form: Form) -> dict[str, str]:
     env = dict(os.environ)
     if form.password:
         env[PASSWORD_ENV] = form.password
+    env["PYTHONUNBUFFERED"] = "1"
     return env
 
 
+def _hide_own_console() -> None:  # pragma: no cover - Windows only
+    """A double-clicked console program gets a console window of its own: close it (one started from a terminal
+    shares that terminal's console, which stays)."""
+    if sys.platform != "win32" or not getattr(sys, "frozen", False):
+        return
+    import ctypes
+
+    kernel32 = ctypes.windll.kernel32
+    if kernel32.GetConsoleProcessList((ctypes.c_uint * 2)(), 2) == 1:
+        kernel32.FreeConsole()
+
+
 def run() -> int:  # pragma: no cover - interactive
+    _hide_own_console()
     import tkinter as tk
     from tkinter import filedialog, messagebox, ttk
 
@@ -277,7 +291,7 @@ def run() -> int:  # pragma: no cover - interactive
 
         def work():
             try:
-                p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env, text=True, encoding="utf-8",
+                p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env, text=True,
                                      bufsize=1, **({"creationflags": 0x08000000} if sys.platform == "win32" else {}))
                 for line in p.stdout:
                     out_queue.put(("line", line))

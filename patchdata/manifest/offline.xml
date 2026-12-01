@@ -5,6 +5,10 @@
 <fragment>
 <manifest></manifest>
 <application><meta-data android:name="arcane.game_activity" android:value="{game_activity}"/>
+        <!-- the first provider of the process (the highest initOrder, checked by the patcher): every http / https
+             URL connection of the process goes through the same check as the game's own network calls -->
+        <provider android:name="arcane.netguard.NetGuardProvider" android:authorities="{package}.arcanenetguard"
+            android:exported="false" android:initOrder="2000"/>
         <activity android:name="arcane.offline.SetupActivity" android:exported="true" android:label="@string/app_name"
             android:theme="@android:style/Theme.Material.NoActionBar" android:configChanges="orientation|screenSize|keyboardHidden"
             android:windowSoftInputMode="adjustResize">

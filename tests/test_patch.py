@@ -363,7 +363,7 @@ def _xmltree(tmp_path: Path, manifest: bytes) -> str:
     with zipfile.ZipFile(tmp_path / "m.zip", "w") as z:
         z.writestr("AndroidManifest.xml", manifest)
     return subprocess.run([str(_aapt2()), "dump", "xmltree", "--file", "AndroidManifest.xml",
-                           str(tmp_path / "m.zip")], check=True, capture_output=True, text=True, encoding="utf-8").stdout
+                           str(tmp_path / "m.zip")], check=True, capture_output=True, text=True).stdout
 
 
 @needs_apk
@@ -414,7 +414,7 @@ def test_resource_table_package_renamed(tmp_path):
         z.writestr("AndroidManifest.xml", manifest)
         z.writestr("resources.arsc", out, compress_type=zipfile.ZIP_STORED)
     res = subprocess.run([str(_aapt2()), "dump", "resources", str(tmp_path / "r.apk")],
-                         capture_output=True, text=True, encoding="utf-8")
+                         capture_output=True, text=True)
     assert res.returncode == 0, res.stderr
     assert f"Package name={pkg}.offline id=7f" in res.stdout
 

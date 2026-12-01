@@ -102,22 +102,12 @@ def options(a: argparse.Namespace) -> dict[str, bool]:
     return {flag.replace("-", "_"): getattr(a, flag.replace("-", "_")) for flag, _ in FLAGS}
 
 
-def _line_buffered_output() -> None:
-    """Each line goes out as it is printed, also into a pipe: the window shows a build's progress as it runs; in
-    UTF-8, as the window decodes it (Windows would write the ANSI code page). The packaged program reads neither
-    PYTHONUNBUFFERED nor PYTHONIOENCODING from the environment."""
-    for stream in (sys.stdout, sys.stderr):
-        if stream is not None and hasattr(stream, "reconfigure"):
-            stream.reconfigure(line_buffering=True, encoding="utf-8")
-
-
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
     if not argv:
         from arcane_patcher import gui
 
         return gui.run()
-    _line_buffered_output()
     a = parser().parse_args(argv)
     if a.command == "gui":
         from arcane_patcher import gui
