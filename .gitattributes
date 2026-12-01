@@ -1,0 +1,5 @@
+# Every text file is checked out with LF on every platform (Git for Windows defaults to core.autocrlf=true): the shell
+# scripts and hooks run in Git Bash / sh, and tracked files are hashed and byte-compared (release files, packed
+# sources, pins). Binary files are detected and kept as they are. tests/test_gitattributes.py checks every tracked
+# file against this.
+* text=auto eol=lf

@@ -18,7 +18,7 @@ import tempfile
 import zipfile
 from pathlib import Path
 
-from arcane_patcher import kit, offline, sdktools
+from arcane_patcher import kit, offline, precompile, sdktools
 
 PY_VER = kit.runtime()["python"]
 
@@ -125,12 +125,12 @@ def notices() -> bytes:
     lz4_header = lz4_c[:lz4_c.index("*/") + 2]
     parts = [
         ("ZXing core 3.5.4 (in the multiplayer setup screen's code)", "Apache License 2.0",
-         "Copyright the ZXing authors\n\n" + (lic / "Apache-2.0.txt").read_text()),
+         "Copyright the ZXing authors\n\n" + (lic / "Apache-2.0.txt").read_text(encoding="utf-8")),
         ("python-lz4 4.4.5 (offline runtime)", "BSD 3-Clause License", _sdist_text(kit.LZ4_SDIST, "-4.4.5/LICENSE")),
         ("LZ4 library (offline runtime, inside python-lz4)", "BSD 2-Clause License", lz4_header),
         ("protobuf 7.36.2 with its upb extension (offline runtime)", "BSD 3-Clause License",
          _sdist_text(kit.PROTOBUF_SDIST, "-7.36.2/LICENSE")),
-        ("utf8_range (offline runtime, inside protobuf)", "MIT License", (lic / "utf8_range-MIT.txt").read_text()),
+        ("utf8_range (offline runtime, inside protobuf)", "MIT License", (lic / "utf8_range-MIT.txt").read_text(encoding="utf-8")),
     ]
     out = ["Third-party software in the parts arcane-patcher adds to a built APK.",
            "The offline variant's Python runtime (assets/arcane_offline/payload.zip) also carries CPython's LICENSE.txt "
@@ -143,8 +143,8 @@ def notices() -> bytes:
 def zip_tree(root: Path) -> bytes:
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
-        for f in sorted(root.rglob("*")):
-            if f.is_file() and "__pycache__" not in f.parts:
+        for f in precompile.tree_files(root):
+            if "__pycache__" not in f.parts:
                 z.writestr(zipfile.ZipInfo(f.relative_to(root).as_posix(), date_time=(2024, 2, 27, 0, 0, 0)),
                            f.read_bytes(), compress_type=zipfile.ZIP_DEFLATED)
     return buf.getvalue()

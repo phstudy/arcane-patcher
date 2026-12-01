@@ -106,7 +106,7 @@ JVM_NOTICE = re.compile(r"WARNING: (A restricted method in |java\.lang\.System::
 
 def _verify(apk: Path, min_sdk: int) -> str:
     r = subprocess.run([str(APKSIGNER), "verify", "--verbose", "--min-sdk-version", str(min_sdk), str(apk)],
-                       capture_output=True, text=True)
+                       capture_output=True, text=True, encoding="utf-8")
     assert r.returncode == 0, r.stdout + r.stderr
     # apksigner warns about every META-INF/ entry left by the build (old Android's v1 check skips that folder);
     # it says the same about the APKs it signs itself. Any other warning is a failure.
@@ -138,7 +138,7 @@ def test_zipalign_aligns_and_keeps_entries(tmp_path):
 def test_zipalign_passes_sdk_check(tmp_path):
     out = tmp_path / "out.apk"
     apksign.zipalign(_make_apk(tmp_path / "in.apk"), out)
-    r = subprocess.run([str(ZIPALIGN), "-c", "-p", "-v", "4", str(out)], capture_output=True, text=True)
+    r = subprocess.run([str(ZIPALIGN), "-c", "-p", "-v", "4", str(out)], capture_output=True, text=True, encoding="utf-8")
     assert r.returncode == 0, r.stdout + r.stderr
 
 
@@ -225,7 +225,7 @@ def test_keytool_reads_created_keystore(tmp_path):
     ks = tmp_path / "new.keystore"
     apksign.create_keystore(ks, "upload", PASSWORD, not_before=START)
     r = subprocess.run([KEYTOOL, "-list", "-keystore", str(ks), "-storepass", PASSWORD], capture_output=True,
-                       text=True)
+                       text=True, encoding="utf-8")
     assert r.returncode == 0, r.stdout + r.stderr
     assert "upload," in r.stdout and "PrivateKeyEntry" in r.stdout
 
@@ -284,5 +284,5 @@ def test_real_apk_signs(tmp_path, rsa_key):
     assert "Verified using v1 scheme (JAR signing): true" in out
     assert "Verified using v2 scheme (APK Signature Scheme v2): true" in out
     if ZIPALIGN:
-        r = subprocess.run([str(ZIPALIGN), "-c", "-p", "4", str(apk)], capture_output=True, text=True)
+        r = subprocess.run([str(ZIPALIGN), "-c", "-p", "4", str(apk)], capture_output=True, text=True, encoding="utf-8")
         assert r.returncode == 0, r.stdout

@@ -14,8 +14,26 @@ PASSWORD_ENV = "ARCANE_KS_PASS"
 DEBUG_ALIAS = "androiddebugkey"  # Android's debug keystore: password "android"
 
 
+NEW_KEYSTORE_HINT = ("create one with `arcane-patcher keystore new --out my.keystore` (or the window's Create button) "
+                     "and keep it: updates must be signed with the same key")
+
+
 class SigningError(SystemExit):
-    """A signing setup problem, reported as a clear message."""
+    """A signing setup problem, reported as a clear message, with what to do about it (`hint`)."""
+
+    def __init__(self, message: str, hint: str = NEW_KEYSTORE_HINT):
+        super().__init__(message)
+        self.hint = hint
+
+
+def _keystore_error(e: apksign.ApkSignError) -> SigningError:
+    """The hint fits the problem: a wrong password or alias is fixed in the options (a new keystore could not update
+    an app signed with this one)."""
+    if isinstance(e, apksign.WrongPasswordError):
+        return SigningError(str(e), f"check the keystore's password ({PASSWORD_ENV}; in the window: Password)")
+    if isinstance(e, apksign.AliasMissingError) and e.aliases:
+        return SigningError(str(e), f"use one of its keys: --ks-alias {e.aliases[0]} (in the window: Key alias)")
+    return SigningError(str(e))
 
 
 @dataclass(frozen=True)
@@ -28,11 +46,12 @@ class Key:
 def key_from_env(keystore: Path, alias: str, env: dict[str, str] | None = None) -> Key:
     """The key `alias` of `keystore`, its password from ARCANE_KS_PASS ("android" for the debug alias when unset)."""
     env = os.environ if env is None else env
-    password = env.get(PASSWORD_ENV) or ("android" if alias == DEBUG_ALIAS else None)
-    if password is None:
-        raise SigningError(f"--keystore: set {PASSWORD_ENV} to the keystore's password")
     if not Path(keystore).is_file():
         raise SigningError(f"keystore {keystore}: not found")
+    password = env.get(PASSWORD_ENV) or ("android" if alias == DEBUG_ALIAS else None)
+    if password is None:
+        raise SigningError(f"--keystore: set {PASSWORD_ENV} to the keystore's password",
+                           f"set {PASSWORD_ENV} to the keystore's password (in the window: Password)")
     return Key(Path(keystore), alias, password)
 
 
@@ -47,7 +66,7 @@ class KeystoreSigner:
         try:
             self.signing_key = apksign.load_keystore(key.keystore, key.alias, key.password)
         except apksign.ApkSignError as e:
-            raise SigningError(str(e)) from None
+            raise _keystore_error(e) from None
 
     def sign(self, apk: Path, min_sdk: int) -> None:
         """Sign `apk` in place: APK Signature Scheme v2, plus v1 when `min_sdk` < 24."""

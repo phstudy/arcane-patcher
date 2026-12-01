@@ -76,8 +76,15 @@ def test_ad_reward_and_rate_prompt_code():
     assert out[0x112E294:0x112E298] == bytes.fromhex("88420439")  # _showOfferWallAndRV = w8 (1)
     assert out[0x1137AA4:0x1137AA8] == bytes.fromhex("1f2003d5")  # the A/B tag no longer sets it
     assert out[0x1130480:0x1130484] == bytes.fromhex("20000014")  # a tap counts as a finished video
+    assert out[0x11356F0:0x11356F4] == bytes.fromhex("1f2003d5")  # no finished interstitial from an ad error
+    assert out[0x112FF48:0x112FF4C] == bytes.fromhex("20000014")  # the interstitial finishes at once
+    assert out[0x11301FC:0x1130200] == bytes.fromhex("2b000014")  # no interstitial load
+    assert out[0x112A23C:0x112A240] == bytes.fromhex("2b000014")  # no rewarded-video load
     out = rulesgen.apply_definitions(so, rulesgen.RATE_PROMPT_PATCHES)
     assert out[0x1A2A1D4:0x1A2A1DC] == bytes.fromhex("00008052c0035fd6")  # never ready
+    out = rulesgen.apply_definitions(so, rulesgen.REDEEM_CODE_PATCHES)
+    assert out[0x1137B24:0x1137B28] == bytes.fromhex("1f2003d5")  # the remote tag no longer clears the row's flag
+    assert [i for i in range(len(so)) if out[i] != so[i]] == list(range(0x1137B24, 0x1137B28))
 
 
 def _scroll_rect_cases(so: bytes) -> dict[int, int]:
@@ -162,22 +169,40 @@ def test_dex_edits_hold_changed_bytes_only():
 
 def test_committed_rules_are_rules_text():
     [f] = sorted((DATA / "rules").glob("*.json"))
-    rules = json.loads(f.read_text())
+    rules = json.loads(f.read_text(encoding="utf-8"))
     assert f.stem == rules["build_id"] == rulesgen.V29_LIB_BUILD_ID.hex() and rules["game_lib"] == patch.GAME_LIB
     assert rules["format"] == patch.RULES_FORMAT == rulesgen.RULES_FORMAT
-    assert f.read_text() == rulesgen.rules_text(rules)  # written by rulesgen (formatting)
+    assert f.read_text(encoding="utf-8") == rulesgen.rules_text(rules)  # written by rulesgen (formatting)
     assert set(rules["lib"]) == set(rulesgen.LIB_SETS.values())
-    assert set(rules["dex"]) == {"consent", "analytics_upload"}
+    assert set(rules["dex"]) == {"consent", "analytics_upload", "third_party"}
+    assert set(rules["assets"]) == {"unity_services"}
     assert rules["manifest"] == rulesgen.manifest_section()
     edits = [e for section in rules["lib"].values() for e in section["edits"]]
-    edits += [e for section in rules["dex"].values() for es in section["files"].values() for e in es]
+    edits += [e for kind in ("dex", "assets") for section in rules[kind].values()
+              for es in section.get("files", {}).values() for e in es]
     for e in edits:
         assert set(e) == {"note", "offset", "length", "original_sha256", "new"}  # no original bytes
+    # code edits: the dex file and each site only as length and sha256; the new code is the project's own
+    code = rules["dex"]["third_party"]["code"]
+    assert all(set(f) == {"length", "sha256", "insert", "replace"} for f in code.values())
+    for f in code.values():
+        for e in f["insert"]:
+            assert set(e) == {"note", "code_off", "at", "after", "length", "original_sha256", "units", "refs"}
+            assert e["refs"][0].startswith(f"method:{rulesgen.NETGUARD}->")
+        for e in f["replace"]:
+            assert set(e) == {"note", "code_off", "length", "original_sha256", "registers", "ins", "outs", "units",
+                              "refs"}
+    assert sum(len(f["insert"]) for f in code.values()) == rulesgen.GUARDED_CALLS
+    # the request methods, and the email event method
+    assert sum(len(f["replace"]) for f in code.values()) == rulesgen.PUBLISHER_REQUEST_METHODS + 1
+    refs = [r for f in code.values() for e in f["replace"] for r in e["refs"]]
+    assert refs.count(f"method:{rulesgen.EMAIL_SEND}") == 1 and refs.count(f"method:{rulesgen.EMAIL_EVENT}") == 1
     # the sets the build options and variants name are all there
     assert {name for section, name in patch.OPTION_SETS.values()} <= set(rules["lib"]) | set(rules["dex"])
-    variants = json.loads((DATA / "variants.json").read_text())
+    variants = json.loads((DATA / "variants.json").read_text(encoding="utf-8"))
     for v in variants.values():
         assert set(v["lib_sets"]) <= set(rules["lib"]) and set(v["dex_sets"]) <= set(rules["dex"])
+        assert set(v["asset_sets"]) <= set(rules["assets"])
 
 
 def test_consent_answer_is_the_privacy_protective_one():
@@ -195,7 +220,7 @@ def _v29_so() -> bytes:
 def test_real_v29_rules_regenerate_identically():
     """rulesgen on the real APK writes exactly the committed rules."""
     rules = rulesgen.generate(APK)
-    assert rulesgen.rules_text(rules) == (DATA / "rules" / f"{rules['build_id']}.json").read_text()
+    assert rulesgen.rules_text(rules) == (DATA / "rules" / f"{rules['build_id']}.json").read_text(encoding="utf-8")
 
 
 @needs_apk
@@ -204,10 +229,10 @@ def test_real_v29_rules_apply_like_the_definitions(tmp_path):
     library for every combination of sets a build makes, and the consent dex."""
     so = _v29_so()
     assert patch.elf_build_id(so) == rulesgen.V29_LIB_BUILD_ID
-    rules = json.loads((DATA / "rules" / f"{patch.elf_build_id(so).hex()}.json").read_text())
+    rules = json.loads((DATA / "rules" / f"{patch.elf_build_id(so).hex()}.json").read_text(encoding="utf-8"))
     build = rulesgen.CLIENT_BUILDS[rulesgen.V29_LIB_BUILD_ID]
-    for lib in (("local_battles", "guest_login", "ad_rewards", "rate_prompt", "store_timers"), (), ("guest_login",
-                "rate_prompt")):
+    for lib in (("local_battles", "guest_login", "ad_rewards", "rate_prompt", "store_timers", "redeem_code"), (),
+                ("guest_login", "rate_prompt")):
         expected = so
         for field, key in rulesgen.LIB_SETS.items():
             if key in lib:
@@ -230,6 +255,9 @@ def test_real_v29_code(tmp_path):
     assert word(0x11F96C8) == a.bl(0x11F96C8, rulesgen.LOCAL_BATTLE_NEW)
     assert word(0xFA4874) == a.mov("x24", "x8") and word(0xFA4E24) == a.b(0xFA4E24, 0xFA487C)
     assert word(0x11F9540) == a.movz("w0", 0)
+    # Settings' redeem code row: the store of the remote tag's value (strb w8, [x19, #0x111]) becomes a nop
+    out = rulesgen.apply_definitions(so, rulesgen.REDEEM_CODE_PATCHES)
+    assert so[0x1137B24:0x1137B28] == bytes.fromhex("68460439") and out[0x1137B24:0x1137B28] == bytes.fromhex("1f2003d5")
 
 
 @needs_apk
@@ -249,7 +277,7 @@ def test_publisher_service_patches_finish_at_once():
     for entry, finished in ((rulesgen.IAP_CATALOG_REQUEST, "x1"), (rulesgen.IAP_PRODUCTS_QUERY, "x2")):
         assert word(entry) == a.cbz(finished, entry, entry + 16) and word(entry + 4) == a.mov("x0", finished)
         assert word(entry + 12) == a.b(entry + 12, rulesgen.ACTION_INVOKE) and word(entry + 16) == a.RET
-    assert word(rulesgen.ACCOUNT_STATUS_ACTIVE_CHECK) == a.NOP
+    assert set(rulesgen.PUBLISHER_SERVICE_PATCHES) == {"store catalog not requested", "store products not queried"}
 
 
 def test_return_at_once_makes_the_whole_method_return_void():
@@ -274,3 +302,140 @@ def test_return_at_once_makes_the_whole_method_return_void():
                 assert units[0] == 0x000E and not any(units[1:])
     with pytest.raises(SystemExit, match="defined with code 0 times"):
         rulesgen.return_at_once_edits(dexes, ("Lno/Such;->m()V",))
+
+
+# --- third-party connections ------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("ref, check", [
+    ("Ljava/net/URL;->openConnection()Ljava/net/URLConnection;", "url"),
+    ("Ljava/net/URL;->openStream()Ljava/io/InputStream;", "url"),
+    ("Ljava/net/Socket;->connect(Ljava/net/SocketAddress;I)V", "address"),
+    ("Ljava/nio/channels/SocketChannel;->connect(Ljava/net/SocketAddress;)Z", "address"),
+    ("Ljavax/net/SocketFactory;->createSocket(Ljava/lang/String;I)Ljava/net/Socket;", "host"),
+    ("Ljava/net/Socket;-><init>(Ljava/net/InetAddress;I)V", "inet"),
+    ("Ljava/net/InetAddress;->getAllByName(Ljava/lang/String;)[Ljava/net/InetAddress;", "lookup"),
+    ("Ljava/net/DatagramSocket;->send(Ljava/net/DatagramPacket;)V", "packet"),
+    ("Landroid/webkit/WebView;-><init>(Landroid/content/Context;)V", "webView"),
+    ("Lsome/sdk/MyWebView;->loadUrl(Ljava/lang/String;Ljava/util/Map;)V", "web"),
+    ("Landroid/webkit/WebView;->loadData(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V", "webView"),
+    ("Ljava/net/URL;->toString()Ljava/lang/String;", None),
+    ("Ljava/net/InetAddress;->getByAddress([B)Ljava/net/InetAddress;", None),
+])
+def test_guard_rules_match_the_network_calls(ref, check):
+    hit = rulesgen._GUARD_CALL.match(ref)
+    rule = rulesgen.NET_GUARD_RULES[int(hit.lastgroup[1:])] if hit else None
+    assert (rule.check.split("(")[0] if rule else None) == check
+    if rule:
+        assert rule.after == (check == "webView" and "<init>" in ref)
+
+
+def test_guard_calls():
+    """One register or consecutive ones: the range form (any register number); else the 35c form below v16."""
+    m = f"{rulesgen.NETGUARD}->web(Ljava/lang/Object;Ljava/lang/String;)V"
+    assert rulesgen.invoke_static([300], m).units == (0x0177, 0, 300)
+    assert rulesgen.invoke_static([4, 5], m).units == (0x0277, 0, 4)
+    assert rulesgen.invoke_static([5, 2], m).units == (0x2071, 0, 0x25)
+    assert rulesgen.invoke_static([5, 2], m).refs == (f"method:{m}",)
+    with pytest.raises(SystemExit, match="neither consecutive nor all below v16"):
+        rulesgen.invoke_static([20, 2], m)
+    # an invoke's argument registers (35c up to five, 3rc a range)
+    assert rulesgen.invoke_registers([0x5271, 0, 0x4310], 0, 0x71) == [0, 1, 3, 4, 2]
+    assert rulesgen.invoke_registers([0x0374, 0, 17], 0, 0x74) == [17, 18, 19]
+    assert rulesgen.sdk_package("Lcom/a/b/c/D;") == "com/a/b" and rulesgen.sdk_package("Lokhttp3/internal/x/Y;") == \
+        "okhttp3/internal" and rulesgen.sdk_package("Lbo/app/Z;") == "bo/app"
+
+
+def test_publisher_answers():
+    """The request method's answer: the URL tested part by part, its own response class (RETURN_TYPE: the rules name
+    none of the SDK's classes), the deletion status the login waits for."""
+    from arcane_patcher.dexrewrite import RETURN_TYPE, walk
+
+    request = "La/b/NetworkUtils;->sendRequest(Ljava/lang/String;Ljava/net/URL;Ljava/util/Map;Ljava/lang/String;J)La/b/NetworkResponse;"
+    ctor = "La/b/NetworkResponse;-><init>(I[BLjava/util/Map;Ljava/lang/Exception;)V"
+    registers, ins, outs, code = rulesgen.answer_code(request, ctor)
+    assert (registers, ins, outs) == (6 + 6, 6, 5)  # J takes two registers
+    w = list(code.units)
+    ops = [(a, op) for a, op in walk(w)]
+    assert w[0] == 0x106E and w[2] == 7  # url.toString(): the URL is the second parameter, v7
+    assert any(r.endswith("DEL_REC_NOT_FOUND\"}}") for r in code.refs)
+    assert f"type:{RETURN_TYPE}" in code.refs and f"method:{RETURN_TYPE}-><init>(I[BLjava/util/Map;Ljava/lang/Exception;)V" in code.refs
+    assert not any("La/b/" in r for r in code.refs)
+    assert "method:Ljava/util/Collections;->emptyMap()Ljava/util/Map;" in code.refs
+    # every branch lands on an instruction
+    starts = {a for a, _ in ops}
+    for a, op in ops:
+        if op in (0x38, 0x29):
+            off = w[a + 1] - 0x10000 if w[a + 1] & 0x8000 else w[a + 1]
+            assert a + off in starts
+    assert ops[-1][1] == 0x11  # return-object
+    # the email verification request method: an EMAIL_VERIFICATION URL goes to the game server first, with the
+    # method's method, URL, headers and body (v6..v9), and its {code, body} builds the response
+    assert rulesgen.is_email_verification_request(request)
+    assert code.refs[1:4] == (f"string:{rulesgen.EMAIL_VERIFICATION}",
+                              "method:Ljava/lang/String;->contains(Ljava/lang/CharSequence;)Z",
+                              f"method:{rulesgen.EMAIL_SEND}")
+    send = next(a for a, op in ops if op == 0x71 and w[a + 2] == 0x9876)
+    assert w[send] >> 12 == 4  # four arguments: v6, v7, v8, v9
+    assert "type:Ljava/lang/Integer;" in code.refs and "type:[B" in code.refs
+    goto = next(a for a, op in ops if op == 0x29 and a > send)
+    new = next(a for a, op in ops if op == 0x22)
+    assert goto + w[goto + 1] == new  # straight to building the response from the server's answer
+    other = rulesgen.answer_code(request.replace("Ljava/lang/String;J)", "Ljava/lang/String;I)"), ctor)
+    assert not rulesgen.is_email_verification_request(request.replace("J)", "I)"))
+    assert f"method:{rulesgen.EMAIL_SEND}" not in other[3].refs and other[:3] == (6 + 5, 5, 5)
+    with pytest.raises(SystemExit, match="does not construct"):
+        rulesgen.answer_code(request, "La/c/NetworkResponse;-><init>(I[BLjava/lang/String;Ljava/lang/Exception;)V")
+    nonce = rulesgen.answer_code(request.replace("La/b/NetworkResponse;", "La/c/NetworkResponse;"),
+                                 "La/c/NetworkResponse;-><init>(I[BLjava/lang/String;Ljava/lang/Exception;)V")[3]
+    assert "method:Ljava/util/Collections;->emptyMap()Ljava/util/Map;" not in nonce.refs  # null instead of a map
+
+
+def test_email_event_hands_the_event_to_the_game_server():
+    """The SDK's email event method (an instance method: this, the event's map) only passes the map on."""
+    registers, ins, outs, code = rulesgen.email_event_code()
+    assert (registers, ins, outs) == (2, 2, 1)
+    assert code.units == (0x1071, 0, 1, 0x0E) and code.refs == (f"method:{rulesgen.EMAIL_EVENT}",)
+
+
+def test_unity_services_off():
+    original = rulesgen.unity_connect_bytes(rulesgen.UNITY_CONNECT)
+    data = bytes(range(256)) * 4 + original + bytes(64)
+    edits = rulesgen.unity_services_edits(data)
+    assert all(e["length"] == 1 and e["new"] == "00" for e in edits) and len(edits) == 4
+    out = patch.apply_edits(data, edits, "globalgamemanagers")
+    assert out == data.replace(original, rulesgen.unity_connect_bytes({**rulesgen.UNITY_CONNECT,
+                                                                      **rulesgen.UNITY_CONNECT_OFF}))
+    for bad in (data.replace(original, b"x" * len(original)), data + original):
+        with pytest.raises(SystemExit, match="is not the client's"):
+            rulesgen.unity_services_edits(bad)
+
+
+@needs_apk
+def test_real_v29_refuses_another_set_of_sdks(monkeypatch):
+    """An APK whose packages with network calls are not NET_SDKS (another SDK version) is refused."""
+    dexes = {n: d for n, d in _real_dexes().items()}
+    monkeypatch.setattr(rulesgen, "NET_SDKS", {k: v for k, v in rulesgen.NET_SDKS.items() if k != "okhttp3"})
+    with pytest.raises(SystemExit, match=r"new \['okhttp3'\]"):
+        rulesgen.third_party_section(dexes)
+    monkeypatch.setattr(rulesgen, "PUBLISHER_REQUEST_METHODS", 5)
+    with pytest.raises(SystemExit, match="6 request methods, expected 5"):
+        rulesgen.third_party_section(dexes)
+    monkeypatch.undo()
+    # another SDK version: the email verification request method or the email event method is not the one checked
+    monkeypatch.setattr(rulesgen, "EMAIL_VERIFICATION_REQUEST", ("sendRequest", "(Ljava/lang/String;)"))
+    with pytest.raises(SystemExit, match="0 publisher SDK request methods sendRequest"):
+        rulesgen.third_party_section(dexes)
+    monkeypatch.undo()
+    monkeypatch.setattr(rulesgen, "EMAIL_EVENT_METHOD", ("triggerEmailEvent", "(Ljava/lang/String;)V"))
+    with pytest.raises(SystemExit, match="has 0 triggerEmailEvent"):
+        rulesgen.third_party_section(dexes)
+
+
+def _real_dexes() -> dict[str, bytes]:
+    import io
+    import re
+    import zipfile
+
+    with zipfile.ZipFile(io.BytesIO(rulesgen.base_apk_bytes(APK))) as z:
+        return {n: z.read(n) for n in z.namelist() if re.fullmatch(r"classes\d*\.dex", n)}

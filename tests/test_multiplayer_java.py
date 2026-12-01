@@ -48,7 +48,7 @@ def classes(tmp_path_factory) -> Path:
 
 
 def java(cp: str, main: str, *args: str) -> list[str]:
-    return subprocess.run(["java", "-cp", cp, main, *args], check=True, capture_output=True, text=True).stdout.splitlines()
+    return subprocess.run(["java", "-cp", cp, main, *args], check=True, capture_output=True, text=True, encoding="utf-8").stdout.splitlines()
 
 
 def test_server_url_parsing(classes):
@@ -183,7 +183,7 @@ class Upstream:
 def _start_proxy(classes: Path, port: int, server: str, content: Path | None = None) -> subprocess.Popen:
     proc = subprocess.Popen(["java", "-cp", str(classes), "arcane.multiplayer.LoopbackProxy", str(port), server,
                              *([str(content)] if content else [])],
-                            stdout=subprocess.PIPE, text=True)
+                            stdout=subprocess.PIPE, text=True, encoding="utf-8")
     assert proc.stdout.readline().strip() == "ready"
     return proc
 
@@ -309,10 +309,10 @@ def _content_set(root: Path) -> tuple[Path, bytes]:
     (content / "assets" / "unlisted").write_bytes(b"not in the list")
     (content / "asset_bundle_metadata.json").write_text(json.dumps({"bundleInfo": [
         {"bundleName": "bundle_a", "crc": 1}, {"bundleName": "store sale bundle", "crc": 2},
-        {"bundleName": "missing_file", "crc": 3}]}, indent=2))
+        {"bundleName": "missing_file", "crc": 3}]}, indent=2), encoding="utf-8")
     (content / "localization").mkdir()
-    (content / "localization" / "Loc_English.txt").write_text("english")
-    (content / "localization" / "Loc_French.txt").write_text("french")
+    (content / "localization" / "Loc_English.txt").write_text("english", encoding="utf-8")
+    (content / "localization" / "Loc_French.txt").write_text("french", encoding="utf-8")
     (content / "gamedata").mkdir()
     original = bytes(range(256)) * 40
     (content / "gamedata" / "gamedata-static.bin").write_bytes(original)
@@ -466,7 +466,7 @@ def test_delta_matches_the_server(tmp_path):
               "    (d / f'{name}.delta').write_bytes(delta((d / f'{name}.orig').read_bytes(), (d / f'{name}.served').read_bytes()))\n")
     env = {k: v for k, v in os.environ.items() if not k.startswith("VIRTUAL_ENV")}
     run = subprocess.run(["uv", "run", "--quiet", "--project", str(SERVER), "python", "-c", script, str(tmp_path),
-                          *cases], env=env, capture_output=True, text=True)
+                          *cases], env=env, capture_output=True, text=True, encoding="utf-8")
     if run.returncode != 0:
         pytest.skip(f"the server's environment is not usable here: {run.stderr.strip()[-200:]}")
     for name, served in cases.items():

@@ -30,6 +30,7 @@ import hashlib
 import io
 import json
 import os
+import py_compile
 import re
 import shutil
 import subprocess
@@ -43,7 +44,7 @@ from pathlib import Path
 
 import truststore
 
-from arcane_patcher import kit
+from arcane_patcher import kit, precompile
 from arcane_patcher.patch import PatchError
 
 FROZEN = bool(getattr(sys, "frozen", False))  # running as the packaged download (PyInstaller)
@@ -143,7 +144,7 @@ class EmulatorLock:
 def read_lock(path: Path | None = None) -> EmulatorLock:
     path = path or LOCK
     try:
-        d = json.loads(path.read_text())
+        d = json.loads(path.read_text(encoding="utf-8"))
         return EmulatorLock(str(d.get("version", "")), str(d.get("url", "")), str(d.get("sha256", "")))
     except (OSError, ValueError, AttributeError) as e:
         raise PatchError(f"{path}: cannot read the server release pin ({e})") from None
@@ -237,9 +238,9 @@ def python_prefix(tmp: Path, runtime: dict, abi: str) -> Path:
 def merge_into(dst: Path, src: Path, ignore=None) -> None:
     """Copy the tree `src` into `dst`, where another server ABI's tree may already be: a file both have must be the
     same (pure Python is shared; extension modules and sysconfig data carry their ABI in their names)."""
-    for f in sorted(src.rglob("*")):
+    for f in precompile.tree_files(src):
         rel = f.relative_to(src)
-        if ignore is not None and any(ignore(part) for part in rel.parts) or not f.is_file():
+        if ignore is not None and any(ignore(part) for part in rel.parts):
             continue
         out = dst / rel
         if out.exists():
@@ -252,26 +253,21 @@ def merge_into(dst: Path, src: Path, ignore=None) -> None:
 
 def compile_tree(stage: Path, package: str, py_ver: str = PY_VER) -> None:
     """Precompile stage/python and stage/app/src for CPython `py_ver` (the device never writes bytecode), with the
-    source paths the device sees; unchecked-hash: valid whatever the extracted mtimes."""
+    source paths the device sees (precompile.py)."""
     dirs = [stage / "python", stage / "app" / "src"]
     if sys.version_info[:2] == tuple(int(x) for x in py_ver.split(".")):
-        import compileall
-        import py_compile
-
-        for d in dirs:
-            ok = compileall.compile_dir(d, quiet=1, stripdir=str(stage), prependdir=device_root(package),
-                                        invalidation_mode=py_compile.PycInvalidationMode.UNCHECKED_HASH, workers=1)
-            if not ok:
-                raise PatchError(f"precompiling {d.name} failed")
+        try:
+            precompile.precompile(stage, device_root(package), dirs)
+        except py_compile.PyCompileError as e:
+            raise PatchError(f"precompiling the payload failed: {e.msg}") from None
         return
-    run(host_python(py_ver), "-m", "compileall", "-q", "-j0", "--invalidation-mode", "unchecked-hash",
-        "-s", stage, "-p", device_root(package), *dirs)
+    run(host_python(py_ver), "-I", precompile.__file__, stage, device_root(package), *dirs)
 
 
 def host_python(py_ver: str = PY_VER) -> str:
     try:
         return subprocess.run(["uv", "python", "find", py_ver], check=True, capture_output=True,
-                              text=True).stdout.strip()
+                              text=True, encoding="utf-8").stdout.strip()
     except (OSError, subprocess.CalledProcessError):
         raise PatchError(f"the offline variant needs CPython {py_ver} on this machine (uv python install {py_ver})") from None
 
@@ -303,10 +299,9 @@ def build_payload(prefixes: dict[str, Path], tmp: Path, package: str, server_src
     compile_tree(stage, package, py_ver)
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as z:
-        for f in sorted(stage.rglob("*")):
-            if f.is_file():
-                info = zipfile.ZipInfo(f.relative_to(stage).as_posix(), date_time=(2024, 2, 27, 0, 0, 0))
-                z.writestr(info, f.read_bytes(), compress_type=zipfile.ZIP_DEFLATED)
+        for f in precompile.tree_files(stage):
+            info = zipfile.ZipInfo(f.relative_to(stage).as_posix(), date_time=(2024, 2, 27, 0, 0, 0))
+            z.writestr(info, f.read_bytes(), compress_type=zipfile.ZIP_DEFLATED)
     return buf.getvalue()
 
 

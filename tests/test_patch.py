@@ -237,6 +237,33 @@ def test_multiplayer_scans_qr_codes_and_opens_deep_links():
     assert "CAMERA" not in offline and 'scheme="arcane"' not in offline and "ScanActivity" not in offline
 
 
+def test_network_guard_provider_is_created_first():
+    """Both variants add NetGuardProvider with an initOrder above every other provider's (the game's, the SDKs', the
+    variant's own): Android creates a process's providers by descending initOrder."""
+    for kind in ("offline", "multiplayer"):
+        out = patch.launcher_manifest(MANIFEST, FRAGMENTS[kind])
+        patch.check_first_provider(out)
+        assert f'android:name="{patch.FIRST_PROVIDER}"' in out
+        out = patch.rebrand_manifest(out, f"com.example.game.{kind}", None)
+        assert f'android:authorities="com.example.game.{kind}.arcanenetguard"' in out
+    out = patch.launcher_manifest(MANIFEST, FRAGMENTS["offline"])
+    later = out.replace('android:name="x.Y"', 'android:name="x.Y" android:initOrder="2000"')
+    with pytest.raises(SystemExit, match="x.Y has an initOrder as high"):
+        patch.check_first_provider(later)
+    with pytest.raises(SystemExit, match="has 0 arcane.netguard.NetGuardProvider"):
+        patch.check_first_provider(MANIFEST)
+
+
+def test_code_edits_need_the_exact_dex_file():
+    import hashlib
+
+    dex = b"dex\n035\0" + bytes(100)
+    spec = {"length": len(dex), "sha256": hashlib.sha256(dex).hexdigest(), "insert": [], "replace": []}
+    patch.check_code_files({"classes.dex": dex}, {"classes.dex": [("t", spec)]})
+    with pytest.raises(SystemExit, match=r"classes2\.dex \(t\): not the dex file the rules were made for"):
+        patch.check_code_files({"classes2.dex": dex + b"x"}, {"classes2.dex": [("t", spec)]})
+
+
 def test_setup_builds_need_a_loopback_server():
     assert patch.loopback_port("http://127.0.0.1:28180") == 28180
     for bad in ("http://10.0.0.1:18480", "https://127.0.0.1:28180", "http://127.0.0.1"):
@@ -251,7 +278,10 @@ def test_variants(tmp_path, patch_file):
     assert {v: s.label for v, s in specs.items()} == {"offline": "Offline", "multi": "Multiplayer"}
     assert {v: s.lib_sets for v, s in specs.items()} == {"offline": ("local_battles", "publisher_services"),
                                                         "multi": ("publisher_services",)}
-    assert {v: s.dex_sets for v, s in specs.items()} == {"offline": ("analytics_upload",), "multi": ("analytics_upload",)}
+    assert {v: s.dex_sets for v, s in specs.items()} == {"offline": ("analytics_upload", "third_party"),
+                                                        "multi": ("analytics_upload", "third_party")}
+    assert {v: s.asset_sets for v, s in specs.items()} == {"offline": ("unity_services",),
+                                                          "multi": ("unity_services",)}
     assert {v: (s.min_sdk, s.raise_min_sdk) for v, s in specs.items()} == {"offline": (24, True), "multi": (24, True)}
     assert all(patch.loopback_port(s.loopback) for s in specs.values())
     apk, ks = tmp_path / "missing.apk", tmp_path / "k"
@@ -264,8 +294,9 @@ def test_variants(tmp_path, patch_file):
 def test_option_sets():
     """Each build option names a rules set; the variant's own sets come first."""
     plan = patch.plan_for(["local_battles"], {"guest_login": True, "ad_rewards": False, "skip_rate_prompt": True,
-                                              "store_timers": True, "skip_consent": True})
-    assert plan == patch.Plan(("local_battles", "guest_login", "rate_prompt", "store_timers"), ("consent",))
+                                              "store_timers": True, "redeem_code": True, "skip_consent": True})
+    assert plan == patch.Plan(("local_battles", "guest_login", "rate_prompt", "store_timers", "redeem_code"),
+                              ("consent",))
     assert patch.plan_for([], {}) == patch.Plan()
     with pytest.raises(SystemExit, match="have no lib/store_timers"):
         patch.check_plan(plan, {"client": "x", "lib": {"local_battles": {}, "guest_login": {}, "rate_prompt": {}},
@@ -332,7 +363,7 @@ def _xmltree(tmp_path: Path, manifest: bytes) -> str:
     with zipfile.ZipFile(tmp_path / "m.zip", "w") as z:
         z.writestr("AndroidManifest.xml", manifest)
     return subprocess.run([str(_aapt2()), "dump", "xmltree", "--file", "AndroidManifest.xml",
-                           str(tmp_path / "m.zip")], check=True, capture_output=True, text=True).stdout
+                           str(tmp_path / "m.zip")], check=True, capture_output=True, text=True, encoding="utf-8").stdout
 
 
 @needs_apk
@@ -383,7 +414,7 @@ def test_resource_table_package_renamed(tmp_path):
         z.writestr("AndroidManifest.xml", manifest)
         z.writestr("resources.arsc", out, compress_type=zipfile.ZIP_STORED)
     res = subprocess.run([str(_aapt2()), "dump", "resources", str(tmp_path / "r.apk")],
-                         capture_output=True, text=True)
+                         capture_output=True, text=True, encoding="utf-8")
     assert res.returncode == 0, res.stderr
     assert f"Package name={pkg}.offline id=7f" in res.stdout
 

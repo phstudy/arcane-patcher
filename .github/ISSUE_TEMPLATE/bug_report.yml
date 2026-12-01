@@ -1,0 +1,52 @@
+name: Bug report
+description: Something does not work as it should.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! **Please tell us which version you use.** Without a version we may not be able to
+        reproduce the problem, and the report may be closed.
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: |
+        Any one of these is enough (more is better):
+        - **Patcher** version: the `arcane-patch-<version>.zip` or the program release you used (e.g. `0.4.0`)
+        - **Build** number shown at the bottom right of the game screen (e.g. `2100004000`)
+        - **Server** version, if you play on a hosted server (e.g. `0.2.1`)
+      placeholder: "Patcher 0.4.0 / build 2100004000"
+    validations:
+      required: true
+  - type: dropdown
+    id: setup
+    attributes:
+      label: How do you use it?
+      options:
+        - Offline variant
+        - Multiplayer variant
+        - The patcher itself (building the app)
+        - Other / not sure
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How to make it happen again
+      placeholder: |
+        1. Open ...
+        2. Tap ...
+        3. See ...
+  - type: textarea
+    id: media
+    attributes:
+      label: Screenshots, video or logs
+      description: Drag files here.

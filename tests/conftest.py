@@ -15,9 +15,9 @@ needs_apk = pytest.mark.skipif(APK is None or not APK.is_file(), reason="ARCANE_
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "patchdata"
-VARIANTS = json.loads((DATA / "variants.json").read_text())
+VARIANTS = json.loads((DATA / "variants.json").read_text(encoding="utf-8"))
 # the manifest fragment of each variant kind (the setup screen's launcher, its components)
-FRAGMENTS = {v["kind"]: (DATA / v["manifest"]).read_text() for v in VARIANTS.values()}
+FRAGMENTS = {v["kind"]: (DATA / v["manifest"]).read_text(encoding="utf-8") for v in VARIANTS.values()}
 
 
 def _test_key():

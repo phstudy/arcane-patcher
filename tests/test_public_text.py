@@ -80,3 +80,10 @@ def test_commit_message_check(tmp_path):
     private = public_text.load_private(p)
     assert public_text.check_text("msg", "Fix zzofficialzz login\n", private)
     assert not public_text.check_text("msg", "Fix login\n", private)
+
+
+def test_community_guideline_is_not_a_private_source():
+    # the Contributor Covenant's own wording passes; the private-source phrase (plural too) still does not
+    private = public_text.load_private(None)
+    assert public_text.check_text("x", "community guideline resources\n", private) == []
+    assert public_text.check_text("x", "the community " + "guides say\n", private)

@@ -72,7 +72,7 @@ def check_sources(values: Path, data: dict) -> int:
     checked = 0
     if public.is_file():
         for typ, name, rid in re.findall(r'<public type="(\w+)" name="([\w.]+)" id="(0x[0-9a-f]+)"',
-                                         public.read_text()):
+                                         public.read_text(encoding="utf-8")):
             if name.startswith(("removed_", "__removed")) or typ not in ("attr", "style"):
                 continue
             have = data["attrs"].get(name, {}).get("id") if typ == "attr" else data["resources"]["style"].get(name)
@@ -80,7 +80,7 @@ def check_sources(values: Path, data: dict) -> int:
                 raise SystemExit(f"{public.name}: {typ}/{name} is {rid}, the table has {have}")
             checked += 1
     for src in sorted(values.glob("attrs*.xml")):
-        for name, formats in re.findall(r'<attr name="(\w+)" format="([\w|]+)"', src.read_text()):
+        for name, formats in re.findall(r'<attr name="(\w+)" format="([\w|]+)"', src.read_text(encoding="utf-8")):
             a = data["attrs"].get(name)
             if a and (axml.format_mask(formats) & ~axml.format_mask(a["format"])):
                 raise SystemExit(f"{src.name}: attr {name} format {formats}, the table has {a['format']}")
@@ -97,7 +97,7 @@ def main() -> None:
     values = plat / "data/res/values"
     checked = check_sources(values, data) if values.is_dir() else 0
     out = {"source": f"{plat.name} android.jar resources.arsc (public entries)", **data}
-    OUT.write_text(json.dumps(out, indent=1, sort_keys=False) + "\n")
+    OUT.write_text(json.dumps(out, indent=1, sort_keys=False) + "\n", encoding="utf-8")
     print(f"{OUT.name}: {len(data['attrs'])} attrs, "
           f"{sum(len(v) for v in data['resources'].values())} other resources from {plat.name}"
           f"; {checked} ids checked against public-final.xml")

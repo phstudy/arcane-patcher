@@ -1,0 +1,20 @@
+name: Feature request
+description: Suggest an improvement or something that is missing.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What would you like?
+      description: What you want to do, and what is missing or hard today.
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why does it matter to you?
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else
+      description: Screenshots, examples, or how it worked in the original game.

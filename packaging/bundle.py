@@ -42,15 +42,18 @@ def stage(program: Path, platform: str, patch: Path, notices: Path, dest: Path) 
 
 
 def zip_folder(folder: Path, out: Path) -> Path:
-    """`out` holding `folder` as its one top folder: ditto on macOS (symlinks, extended attributes, a stapled
-    ticket), else with each file's unix mode."""
+    """`out` holding `folder` as its one top folder: ditto on macOS (symlinks and the stapled ticket, which is a file
+    in the bundle), else with each file's unix mode. No extended attributes or resource forks: ditto would store them
+    as `._name` entries, which every extractor but Apple's own unpacks as files into the .app, breaking its seal
+    (macOS then calls the app damaged)."""
     out.parent.mkdir(parents=True, exist_ok=True)
     out.unlink(missing_ok=True)
     if shutil.which("ditto"):
-        subprocess.run(["ditto", "-c", "-k", "--keepParent", str(folder), str(out)], check=True)
+        subprocess.run(["ditto", "-c", "-k", "--norsrc", "--noextattr", "--noqtn", "--noacl", "--keepParent", str(folder), str(out)], check=True)
         return out
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
-        for path in sorted(folder.rglob("*")):
+        # by the path's characters, as on Linux and macOS (Windows orders paths without regard to case)
+        for path in sorted(folder.rglob("*"), key=lambda p: p.relative_to(folder).as_posix()):
             if path.is_file():
                 info = zipfile.ZipInfo.from_file(path, path.relative_to(folder.parent).as_posix())
                 # the program by name: Windows reports every file as executable

@@ -14,7 +14,7 @@ dependencies = [
 arcane-patcher = "arcane_patcher.cli:main"
 
 [build-system]
-requires = ["uv_build>=0.12.13,<0.13.0"]
+requires = ["uv_build>=0.13.0,<0.14"]
 build-backend = "uv_build"
 
 [project.urls]
@@ -32,3 +32,6 @@ release = [
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# text files are read and written as UTF-8 everywhere, never in the platform's default encoding (on Windows the ANSI
+# code page: UTF-8 files then fail to decode); the release workflow runs with PYTHONWARNDEFAULTENCODING=1
+filterwarnings = ["error::EncodingWarning"]

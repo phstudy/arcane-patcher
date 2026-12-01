@@ -27,9 +27,10 @@ from arcane_patcher.patch import VARIANT_NAMES
 from arcane_patcher.signing import DEBUG_ALIAS, PASSWORD_ENV
 
 FLAGS = (("guest-login", "log in as guest without the sign-in popup"),
-         ("ad-rewards", "rewarded-video placements grant their reward without a video"),
+         ("ad-rewards", "rewarded-video placements grant their reward without a video; no ad is loaded or shown"),
          ("skip-rate-prompt", "never show the store-rating popup"),
          ("store-timers", "store cards count down to their sale's end"),
+         ("redeem-code", "Settings shows its REDEEM CODE row (the server takes the codes)"),
          ("skip-consent", "answer the first-launch consent dialog without showing it"))
 
 
@@ -101,12 +102,22 @@ def options(a: argparse.Namespace) -> dict[str, bool]:
     return {flag.replace("-", "_"): getattr(a, flag.replace("-", "_")) for flag, _ in FLAGS}
 
 
+def _line_buffered_output() -> None:
+    """Each line goes out as it is printed, also into a pipe: the window shows a build's progress as it runs; in
+    UTF-8, as the window decodes it (Windows would write the ANSI code page). The packaged program reads neither
+    PYTHONUNBUFFERED nor PYTHONIOENCODING from the environment."""
+    for stream in (sys.stdout, sys.stderr):
+        if stream is not None and hasattr(stream, "reconfigure"):
+            stream.reconfigure(line_buffering=True, encoding="utf-8")
+
+
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
     if not argv:
         from arcane_patcher import gui
 
         return gui.run()
+    _line_buffered_output()
     a = parser().parse_args(argv)
     if a.command == "gui":
         from arcane_patcher import gui
@@ -134,7 +145,7 @@ def main(argv: list[str] | None = None) -> int:
     patch(a.apk, a.out, a.variant, a.keystore, a.label, ks_alias=a.ks_alias, package=a.package,
           version_code=a.version_code, emulator_zip=a.emulator_zip, server_dir=a.server_dir, log_level=a.log_level,
           guest_login=a.guest_login, ad_rewards=a.ad_rewards, skip_rate_prompt=a.skip_rate_prompt,
-          store_timers=a.store_timers, skip_consent=a.skip_consent, patch_file=a.patch,
+          store_timers=a.store_timers, skip_consent=a.skip_consent, redeem_code=a.redeem_code, patch_file=a.patch,
           allow_unofficial=a.allow_unofficial)
     return 0
 

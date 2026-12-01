@@ -134,7 +134,7 @@ def format_mask(formats: str) -> int:
 
 @cache
 def table() -> Table:
-    raw = json.loads(ATTRS_JSON.read_text())
+    raw = json.loads(ATTRS_JSON.read_text(encoding="utf-8"))
     attrs = {name: Attr(name, int(a["id"], 16), format_mask(a["format"]), a.get("enum", {}), a.get("flags", {}))
              for name, a in raw["attrs"].items()}
     resources = {t: {n: int(i, 16) for n, i in entries.items()} for t, entries in raw["resources"].items()}

@@ -87,7 +87,7 @@ RUNTIME_JSON = Path(__file__).resolve().parents[2] / "patchdata" / "runtime.json
 
 def runtime() -> dict:
     """The offline runtime's pins (patchdata/runtime.json, which release.py packs into the patch file)."""
-    return json.loads(RUNTIME_JSON.read_text())
+    return json.loads(RUNTIME_JSON.read_text(encoding="utf-8"))
 
 
 def pins() -> dict[str, object]:
@@ -116,7 +116,7 @@ def problems(kit_dir: Path = KIT_DIR) -> list[str]:
     if not manifest.is_file():
         return [f"the kit is missing ({kit_dir})"]
     try:
-        info = json.loads(manifest.read_text())
+        info = json.loads(manifest.read_text(encoding="utf-8"))
     except ValueError as e:
         return [f"{manifest}: unreadable ({e})"]
     out = []
@@ -140,4 +140,4 @@ def read(name: str, kit_dir: Path = KIT_DIR) -> bytes:
 def write_manifest(kit_dir: Path, extra: dict[str, object] | None = None) -> None:
     info = {"format": KIT_FORMAT, "inputs": inputs_hash(),
             "files": {n: hashlib.sha256((kit_dir / n).read_bytes()).hexdigest() for n in FILES}, **(extra or {})}
-    (kit_dir / "kit.json").write_text(json.dumps(info, indent=1, sort_keys=True) + "\n")
+    (kit_dir / "kit.json").write_text(json.dumps(info, indent=1, sort_keys=True) + "\n", encoding="utf-8")

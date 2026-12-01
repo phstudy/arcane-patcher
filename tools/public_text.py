@@ -40,7 +40,7 @@ RULES: list[Rule] = [
     Rule("client analysis wording", re.compile(r"\bRVAs?\b")),
     Rule("capture wording", re.compile(r"packet capture|\bcaptures?/|\bpcap|抓包|封包", _W)),
     Rule("capture wording", re.compile(r"\b(the|as the) game sent\b|captured (response|battle|data)", _W)),
-    Rule("private source", re.compile(r"community (sheet|guide|planner|price|spreadsheet)|player guide|club member'?s? (sheet|data)",
+    Rule("private source", re.compile(r"community (sheet|guide|planner|price|spreadsheet)s?\b|player guide|club member'?s? (sheet|data)",
                                       _W)),
     Rule("private source path", re.compile(r"(?<![\w.])ref/")),
     Rule("private source", re.compile(r"discord|youtube|youtu\.be|docs\.google\.com/spreadsheets", _W)),

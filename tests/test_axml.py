@@ -313,9 +313,9 @@ def _aapt2_compile(tmp_path: Path, xml: str) -> bytes:
 
     aapt2, src = _aapt2(), tmp_path / "nsc"
     (src / "res/xml").mkdir(parents=True)
-    (src / "res/xml/network_security_config.xml").write_text(xml)
+    (src / "res/xml/network_security_config.xml").write_text(xml, encoding="utf-8")
     (src / "AndroidManifest.xml").write_text(
-        '<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="x.nsc"><application/></manifest>')
+        '<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="x.nsc"><application/></manifest>', encoding="utf-8")
     subprocess.run([str(aapt2), "compile", "-o", str(src / "c.zip"), "--dir", str(src / "res")], check=True)
     subprocess.run([str(aapt2), "link", "-o", str(src / "nsc.apk"), "-I", str(sdktools.android_jar()),
                     "--manifest", str(src / "AndroidManifest.xml"), str(src / "c.zip")], check=True)
@@ -328,7 +328,7 @@ def _apktool_manifest(tmp_path: Path, apk: Path, edit) -> bytes:
     dec = tmp_path / "apktool"
     subprocess.run(["apktool", "d", "-s", "-f", "-o", str(dec), str(apk)], check=True, stdout=subprocess.DEVNULL)
     mf = dec / "AndroidManifest.xml"
-    mf.write_text(edit(mf.read_text()))
+    mf.write_text(edit(mf.read_text(encoding="utf-8")), encoding="utf-8")
     subprocess.run(["apktool", "b", "-o", str(tmp_path / "manifest.apk"), str(dec)], check=True,
                    stdout=subprocess.DEVNULL)
     with zipfile.ZipFile(tmp_path / "manifest.apk") as z:
@@ -340,7 +340,7 @@ def _xmltree(tmp_path: Path, data: bytes, name: str = "m") -> str:
         z.writestr("AndroidManifest.xml", data)
     return subprocess.run([str(_aapt2()), "dump", "xmltree", "--file", "AndroidManifest.xml",
                            str(tmp_path / f"{name}.zip")],
-                          check=True, capture_output=True, text=True).stdout
+                          check=True, capture_output=True, text=True, encoding="utf-8").stdout
 
 
 NSC_TREE = """E: network-security-config (line=2)
@@ -449,7 +449,7 @@ def test_attribute_table_is_generated_from_the_sdk():
         plat = gen.platform(sdktools.android_sdk(), None)
     except SystemExit:
         pytest.skip("no Android SDK platform")
-    committed = json.loads(axml.ATTRS_JSON.read_text())
+    committed = json.loads(axml.ATTRS_JSON.read_text(encoding="utf-8"))
     if committed["source"].split()[0] != plat.name:
         pytest.skip(f"the table comes from {committed['source'].split()[0]}, the SDK has {plat.name}")
     assert {k: v for k, v in committed.items() if k != "source"} == gen.read_table(plat / "android.jar")

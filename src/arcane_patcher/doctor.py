@@ -105,10 +105,13 @@ def _downloads(pf) -> Check:
                  "the first build needs an internet connection", blocking=False)
 
 
+APK_HINT = "give your own copy of the v29.0 client (build 1587910) as an .apk or a split bundle (.apkm / .xapk)"
+
+
 def _apk(apk: Path, variant: str, pf, options: dict[str, bool]) -> list[Check]:
     from arcane_patcher import patch
 
-    hint = "give your own copy of the v29.0 client (build 1587910) as an .apk or a split bundle (.apkm / .xapk)"
+    hint = APK_HINT
     try:
         inputs = patch.read_inputs(Path(apk))
         package = patch.input_package(inputs)
@@ -139,13 +142,11 @@ def _apk(apk: Path, variant: str, pf, options: dict[str, bool]) -> list[Check]:
 def _keystore(keystore: Path, alias: str, env: dict[str, str]) -> Check:
     from arcane_patcher import signing
 
-    hint = ("create one with `arcane-patcher keystore new --out my.keystore` (or the window's Create button) and keep "
-            "it: updates must be signed with the same key")
     try:
         key = signing.key_from_env(Path(keystore), alias, env)
         signing.load_key(key)
-    except SystemExit as e:
-        return Check("keystore", False, str(e), hint)
+    except signing.SigningError as e:
+        return Check("keystore", False, str(e), e.hint)
     return Check("keystore", True, f"{Path(keystore).name}: key {alias!r}")
 
 
@@ -173,10 +174,17 @@ def checks(variant: str | None = None, apk: Path | None = None, keystore: Path |
         found.append(_python(pf))
         found.append(_server(pf, emulator_zip, server_dir))
         found.append(_downloads(pf))
+    # a variant asks about a build: one needs the APK and the keystore, so their absence is not "ready to build"
     if apk is not None:
         found += _apk(apk, variant or "multi", pf, options or {})
+    elif variant is not None:
+        found.append(Check("APK", False, "none given (--apk)", APK_HINT))
     if keystore is not None:
         found.append(_keystore(keystore, ks_alias, env))
+    elif variant is not None:
+        from arcane_patcher.signing import NEW_KEYSTORE_HINT
+
+        found.append(Check("keystore", False, "none given (--keystore)", NEW_KEYSTORE_HINT))
     if out is not None:
         found.append(_output(out))
     return found

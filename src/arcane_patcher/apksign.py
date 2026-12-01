@@ -35,6 +35,18 @@ class ApkSignError(ValueError):
     """The APK or keystore cannot be used; the message says why."""
 
 
+class WrongPasswordError(ApkSignError):
+    """The keystore does not open with this password."""
+
+
+class AliasMissingError(ApkSignError):
+    """The keystore holds no key under this alias; `aliases` are the ones it has."""
+
+    def __init__(self, message: str, aliases: list[str]):
+        super().__init__(message)
+        self.aliases = aliases
+
+
 # --- zip layout ---------------------------------------------------------------------------------------------------
 
 _LOCAL = struct.Struct("<IHHHHHIIIHH")  # local file header, 30 bytes
@@ -254,9 +266,9 @@ def load_keystore(path: Path, alias: str, password: str) -> SigningKey:
     return SigningKey(key[0], key[1], signer_name(alias))
 
 
-def _alias_missing(path: Path, alias: str, aliases: list[str]) -> ApkSignError:
+def _alias_missing(path: Path, alias: str, aliases: list[str]) -> AliasMissingError:
     listed = ", ".join(sorted(aliases)) if aliases else "none"
-    return ApkSignError(f"keystore {path}: no key with alias {alias!r} (its key aliases: {listed})")
+    return AliasMissingError(f"keystore {path}: no key with alias {alias!r} (its key aliases: {listed})", sorted(aliases))
 
 
 def _chain(leaf: x509.Certificate, certs: list[x509.Certificate]) -> tuple[x509.Certificate, ...]:
@@ -348,7 +360,7 @@ def _load_pkcs12(data: bytes, alias: str, password: str, path: Path) -> tuple[Pr
     try:
         store = pkcs12.load_pkcs12(data, password.encode())
     except ValueError:
-        raise ApkSignError(f"keystore {path}: wrong password, or not a keystore") from None
+        raise WrongPasswordError(f"keystore {path}: wrong password, or not a keystore") from None
     certs = [c.certificate for c in ([store.cert] if store.cert else []) + list(store.additional_certs)]
     try:
         bags = _pkcs12_key_bags(data)
@@ -403,7 +415,7 @@ class _Reader:
 def _load_jks(data: bytes, alias: str, password: str, path: Path) -> tuple[PrivateKey, tuple]:
     pw = password.encode("utf-16-be")
     if len(data) < 32 or hashlib.sha1(pw + b"Mighty Aphrodite" + data[:-20]).digest() != data[-20:]:
-        raise ApkSignError(f"keystore {path}: wrong password, or a damaged keystore")
+        raise WrongPasswordError(f"keystore {path}: wrong password, or a damaged keystore")
     r = _Reader(data[:-20])
     r.take(4)
     if r.u32() not in (1, 2):

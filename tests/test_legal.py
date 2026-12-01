@@ -7,13 +7,13 @@ from conftest import make_patch_file
 
 from arcane_patcher import kit, patchfile, release
 
-HEADER = (kit.ANDROID_DIR / "LICENSE_HEADER.txt").read_text()
+HEADER = (kit.ANDROID_DIR / "LICENSE_HEADER.txt").read_text(encoding="utf-8")
 
 
 def test_every_android_source_carries_the_license_header():
     sources = [f for f in kit.ANDROID_DIR.rglob("*") if f.suffix in (".java", ".c")]
     assert sources
-    missing = [str(f.relative_to(kit.ANDROID_DIR)) for f in sources if not f.read_text().startswith(HEADER)]
+    missing = [str(f.relative_to(kit.ANDROID_DIR)) for f in sources if not f.read_text(encoding="utf-8").startswith(HEADER)]
     assert not missing, f"add android/LICENSE_HEADER.txt at the top of: {missing}"
     assert "SPDX-License-Identifier: GPL-3.0-only WITH AdditionRef-arcane-client-linking" in HEADER
     assert "section 7" in HEADER and "grants no rights to" in HEADER
@@ -21,11 +21,11 @@ def test_every_android_source_carries_the_license_header():
 
 def test_notice_texts_are_in_the_repository():
     lic = kit.ANDROID_DIR / "licenses"
-    assert (lic / "Apache-2.0.txt").read_text().startswith("Apache License")
-    assert "Permission is hereby granted" in (lic / "utf8_range-MIT.txt").read_text()
+    assert (lic / "Apache-2.0.txt").read_text(encoding="utf-8").startswith("Apache License")
+    assert "Permission is hereby granted" in (lic / "utf8_range-MIT.txt").read_text(encoding="utf-8")
     assert "NOTICES.txt" in kit.FILES
     for f in ("tcl-license.terms", "tk-license.terms"):
-        assert "Regents of the University of" in (Path(__file__).parents[1] / "packaging" / "licenses" / f).read_text()
+        assert "Regents of the University of" in (Path(__file__).parents[1] / "packaging" / "licenses" / f).read_text(encoding="utf-8")
 
 
 def test_patch_file_names_its_source(tmp_path, monkeypatch):
@@ -46,7 +46,7 @@ def test_executable_notices_cover_the_locked_runtime_dependencies():
     import importlib.util
     import tomllib
 
-    lock = tomllib.loads((Path(__file__).parents[1] / "uv.lock").read_text())
+    lock = tomllib.loads((Path(__file__).parents[1] / "uv.lock").read_text(encoding="utf-8"))
     packages = {p["name"]: p for p in lock["package"]}
     closure: set[str] = set()
 
@@ -68,12 +68,12 @@ def test_client_facing_code_carries_the_additional_permission():
     import json
 
     root = Path(__file__).parents[1]
-    text = (root / "LICENSES" / "AdditionRef-arcane-client-linking.txt").read_text()
+    text = (root / "LICENSES" / "AdditionRef-arcane-client-linking.txt").read_text(encoding="utf-8")
     assert "section 7" in text and "grants no rights to the game client" in text
-    py = (root / "src" / "arcane_patcher" / "LICENSE_HEADER_PY.txt").read_text()
+    py = (root / "src" / "arcane_patcher" / "LICENSE_HEADER_PY.txt").read_text(encoding="utf-8")
     for name in ("rulesgen.py", "dexpatch.py", "patch.py"):
-        assert (root / "src" / "arcane_patcher" / name).read_text().startswith(py), name
+        assert (root / "src" / "arcane_patcher" / name).read_text(encoding="utf-8").startswith(py), name
     for f in (root / "patchdata" / "rules").glob("*.json"):
-        assert json.loads(f.read_text())["license"] == "GPL-3.0-only WITH AdditionRef-arcane-client-linking"
+        assert json.loads(f.read_text(encoding="utf-8"))["license"] == "GPL-3.0-only WITH AdditionRef-arcane-client-linking"
     for f in (root / "patchdata" / "manifest").glob("*.xml"):
-        assert "AdditionRef-arcane-client-linking" in f.read_text().splitlines()[0]
+        assert "AdditionRef-arcane-client-linking" in f.read_text(encoding="utf-8").splitlines()[0]

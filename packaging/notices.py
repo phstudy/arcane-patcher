@@ -61,8 +61,8 @@ def notices() -> str:
            "LICENSE).", ""]
     v = sys.version.split()[0]
     out += _section(f"CPython {v}: Python Software Foundation License", _python_license())
-    out += _section("Tcl: Tcl/Tk license (BSD-style)", (HERE / "licenses" / "tcl-license.terms").read_text())
-    out += _section("Tk: Tcl/Tk license (BSD-style)", (HERE / "licenses" / "tk-license.terms").read_text())
+    out += _section("Tcl: Tcl/Tk license (BSD-style)", (HERE / "licenses" / "tcl-license.terms").read_text(encoding="utf-8"))
+    out += _section("Tk: Tcl/Tk license (BSD-style)", (HERE / "licenses" / "tk-license.terms").read_text(encoding="utf-8"))
     for name in BUNDLED:
         dist = metadata.distribution(name)
         lic = dist.metadata.get("License-Expression") or dist.metadata.get("License") or ""

@@ -51,5 +51,7 @@ if sys.platform == "darwin":
                  version=None, info_plist={"NSHighResolutionCapable": True},
                  codesign_identity=identity, entitlements_file=entitlements)
 else:
+    # a console program (the command line); double-clicked, it opens the window and hides the console window it was
+    # given (hide-early: only a console of its own, never the terminal it was started from)
     exe = EXE(pyz, a.scripts, a.binaries, a.datas, [], name="arcane-patcher", console=True, upx=False,
-              strip=False, runtime_tmpdir=None)
+              strip=False, runtime_tmpdir=None, hide_console="hide-early")

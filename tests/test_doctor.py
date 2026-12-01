@@ -21,9 +21,9 @@ def test_kit_checks(tmp_path):
     assert kit.problems(k) == []
     (k / "offline.dex").write_bytes(b"other")
     assert kit.problems(k) == ["kit file damaged: offline.dex"]
-    info = json.loads((k / "kit.json").read_text())
+    info = json.loads((k / "kit.json").read_text(encoding="utf-8"))
     info["inputs"] = "0" * 64
-    (k / "kit.json").write_text(json.dumps(info))
+    (k / "kit.json").write_text(json.dumps(info), encoding="utf-8")
     assert any("other sources" in p for p in kit.problems(k))
 
 
@@ -32,7 +32,7 @@ def test_kit_inputs_follow_the_sources(tmp_path):
     shutil.copytree(kit.ANDROID_DIR, src)
     before = kit.inputs_hash(src)
     java = next(src.rglob("*.java"))
-    java.write_text(java.read_text() + "\n// changed\n")
+    java.write_text(java.read_text(encoding="utf-8") + "\n// changed\n", encoding="utf-8")
     assert kit.inputs_hash(src) != before
 
 
@@ -170,3 +170,29 @@ def test_real_v29_doctor_rules_apply(patch_file, monkeypatch):
     for variant in ("offline", "multi"):
         by = {c.name: c for c in doctor.checks(variant, apk=APK)}
         assert by["rules"].ok and "rule sets apply" in by["rules"].detail, by["rules"].detail
+
+
+def test_doctor_for_a_build_without_apk_or_keystore_is_not_ready(monkeypatch, patch_file):
+    """The window's Check requirements before an APK and a keystore are chosen: both missing, with how to get them
+    (it said "ready to build", and Build then refused)."""
+    monkeypatch.setattr(doctor, "_patch_file", lambda p, allow: ([], patch_file))
+    by = {c.name: c for c in doctor.checks("multi", env={})}
+    assert not by["APK"].ok and "v29.0 client" in by["APK"].hint
+    assert not by["keystore"].ok and "keystore new" in by["keystore"].hint
+    assert {c.name for c in doctor.blocking(list(by.values()))} == {"APK", "keystore"}
+    assert {"APK", "keystore"}.isdisjoint(c.name for c in doctor.checks(env={}))  # no variant: what is there
+
+
+def test_keystore_hints_fit_the_problem(tmp_path):
+    """A wrong password or alias is fixed in the options; only a missing keystore gets the hint to make one (a new
+    keystore could not update an app signed with the old one)."""
+    from arcane_patcher import apksign
+
+    ks = tmp_path / "my.keystore"
+    apksign.create_keystore(ks, "arcane", "right-password")
+    hint = lambda alias, env: doctor._keystore(ks, alias, env).hint  # noqa: E731
+    assert "password" in hint("arcane", {"ARCANE_KS_PASS": "wrong"}) and "keystore new" not in hint("arcane", {"ARCANE_KS_PASS": "wrong"})
+    assert hint("androiddebugkey", {"ARCANE_KS_PASS": "right-password"}).startswith("use one of its keys: --ks-alias arcane")
+    assert hint("arcane", {}).startswith("set ARCANE_KS_PASS")
+    assert "keystore new" in doctor._keystore(tmp_path / "none.keystore", "arcane", {}).hint
+    assert doctor._keystore(ks, "arcane", {"ARCANE_KS_PASS": "right-password"}).ok

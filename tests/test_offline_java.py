@@ -26,7 +26,7 @@ def classes(tmp_path_factory) -> Path:
 
 def run(classes: Path, *args: str) -> list[str]:
     return subprocess.run(["java", "-cp", str(classes), "arcane.offline.ServerRuntime", *args], check=True,
-                          capture_output=True, text=True).stdout.splitlines()
+                          capture_output=True, text=True, encoding="utf-8").stdout.splitlines()
 
 
 @pytest.mark.parametrize("abis, forced, order", [

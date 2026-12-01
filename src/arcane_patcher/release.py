@@ -62,7 +62,7 @@ def source(version: str | None = None) -> dict:
 
         try:
             commit = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "HEAD"], check=True, capture_output=True,
-                                    text=True).stdout.strip()
+                                    text=True, encoding="utf-8").stdout.strip()
         except (OSError, subprocess.CalledProcessError):
             commit = ""
     ref = env.get("GITHUB_REF_NAME") if env.get("GITHUB_REF_TYPE") == "tag" else (f"v{version}" if version else "")
@@ -79,12 +79,12 @@ def contents(server_zip: Path | None = None, pinned_server: bool = False, data: 
     files: dict[str, bytes] = {}
     builds = {}
     for f in sorted((data / "rules").glob("*.json")):
-        rules = json.loads(f.read_text())
+        rules = json.loads(f.read_text(encoding="utf-8"))
         builds[rules["build_id"]] = rules["client"]
         files[f"rules/{f.name}"] = f.read_bytes()
     if not builds:
         raise ReleaseError(f"no rules in {data / 'rules'} (python -m arcane_patcher.rulesgen --apk APK)")
-    variants = json.loads((data / "variants.json").read_text())
+    variants = json.loads((data / "variants.json").read_text(encoding="utf-8"))
     for v in variants.values():
         files[v["manifest"]] = (data / v["manifest"]).read_bytes()
     for name in kit.FILES:
@@ -93,8 +93,8 @@ def contents(server_zip: Path | None = None, pinned_server: bool = False, data: 
     if server:
         files[server[0]] = server[1]
     info = {"format": patchfile.FORMAT, "min_patcher": __version__, "builds": builds, "variants": variants,
-            "runtime": json.loads((data / "runtime.json").read_text()),
-            "content": json.loads((data / "content.json").read_text()), "server": server[0] if server else None}
+            "runtime": json.loads((data / "runtime.json").read_text(encoding="utf-8")),
+            "content": json.loads((data / "content.json").read_text(encoding="utf-8")), "server": server[0] if server else None}
     return info, files
 
 
