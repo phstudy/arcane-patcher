@@ -1,12 +1,14 @@
 # arcane-patcher
 
 An open-source patcher for the v29 Android client of a discontinued mobile game. It turns **your own copy** of that
-APK into one of two variants that work with the companion game server (arcane-server):
+APK and of the game's content set into one of two variants that work with the companion game server (arcane-server).
+Each is one APK with everything in it (about 1.85 GB): install it and play, nothing to import or download on the
+phone.
 
 | Variant | Command | What it does |
 | --- | --- | --- |
-| Offline | `build offline` | The game server runs on the phone itself; no network needed. The first launch imports the game's content set once; a setup screen picks the game speed and the account before every start. Installs next to the original as `<package>.offline`, label "Offline". |
-| Multiplayer | `build multi` | The first launch imports the game's content set once, like the offline variant: the game's downloads are answered on the phone from it, a server hands out none of the game's files. A setup screen asks for the server at every launch: type its address, scan the QR code of the server's join page, or open its connect link `arcane://connect?url=...`. Battles against other players go to that server's battle server, so the server must run arcane-server's multiplayer profile with its battle server (see the server's README). Installs as `<package>.multiplayer`, label "Multiplayer". |
+| Offline | `build offline` | The game server runs on the phone itself; no network needed. A setup screen picks the game speed and the account before every start. Installs next to the original as `<package>.offline`, label "Offline". |
+| Multiplayer | `build multi` | The game loads its files from the APK; a server you join hands out none of them. A setup screen asks for the server at every launch: type its address, scan the QR code of the server's join page, or open its connect link `arcane://connect?url=...`; a server of another client release is refused with a message. Battles against other players go to that server's battle server, so the server must run arcane-server's multiplayer profile with its battle server (see the server's README). Installs as `<package>.multiplayer`, label "Multiplayer". |
 
 The patcher runs on your machine, on the APK you supply, and writes the result there; it distributes no APK and no
 file of the game's client (see Legal for exactly what a patch file holds). Every variant keeps the APK's own
@@ -60,7 +62,7 @@ edits of the game's dex files (the project's own instructions inserted at a call
 and each site identified by its length and a hash); every file and site is checked before anything is written, and an
 APK that differs is refused; the
 variants (package suffix, label, minimum Android version, the manifest components they add); the hashes of the
-client release's content set (the phone checks the imported data against them); the prebuilt setup screens and
+client release's content set (the build checks your content set against them); the prebuilt setup screens and
 offline runtime parts with their third-party notices (`kit/NOTICES.txt`, also written into every built APK as
 `assets/arcane_notices/THIRD_PARTY_NOTICES.txt`); the server release the offline variant embeds; and where its
 source is (repository, tag and commit). A new release usually needs only a new patch file, not a new program.
@@ -93,9 +95,10 @@ source is (repository, tag and commit). A new release usually needs only a new p
   `.xapk` formats are such zips). Only the arm64 build is patched; a single APK's 32-bit libraries are left out. The
   patcher checks the game library's ELF build-id against the patch file's rules and refuses a build it has no rules
   for, naming its build-id, before it writes anything.
-- **The game's content set** (asset bundles, gamedata, localization), which the APK does not hold: the files your own
-  install downloaded (its folder under `Android/data/`, which `adb pull` copies). The server checks it and writes
-  the game data zip both variants import on the phone once (see "The game data zip" below and the server's README).
+- **The game's content set** (asset bundles, gamedata, localization), which the game's APK does not hold: the files
+  your own install downloaded (its folder under `Android/data/`, which `adb pull` copies), as the content zip the
+  server repository writes, or a folder laid out the same way (see "The content set" below). The build puts it into
+  the APK and checks it first: it must be the release the patch file serves.
 - **A phone with Android 7.0 or newer** and a 64-bit ARM processor (arm64), for both variants, or an x86_64 PC
   emulator that runs ARM apps (for example BlueStacks). The game is the arm64 build either way; the offline variant's
   server, a separate program the game starts, comes in the APK for arm64 and for x86_64 (an emulator's ARM translation
@@ -115,13 +118,15 @@ says which are missing and how to get them; `build` runs the same checks first a
 export ARCANE_KS_PASS='your keystore password'
 arcane-patcher keystore new --out my.keystore --ks-alias me       # once (asks for the password if it is not set)
 
-arcane-patcher doctor offline --apk game-v29.apk --keystore my.keystore --ks-alias me
+arcane-patcher doctor offline --apk game-v29.apk --content arcane-content-v29.zip --keystore my.keystore --ks-alias me
 
 # offline: the server inside the APK
-arcane-patcher build offline --apk game-v29.apk --out out/offline.apk --keystore my.keystore --ks-alias me
+arcane-patcher build offline --apk game-v29.apk --content arcane-content-v29.zip --out out/offline.apk \
+    --keystore my.keystore --ks-alias me
 
 # multiplayer: the server is chosen on the phone; a split bundle gives a directory of splits
-arcane-patcher build multi --apk game-v29.apkm --out out/multiplayer --keystore my.keystore --ks-alias me
+arcane-patcher build multi --apk game-v29.apkm --content arcane-content-v29.zip --out out/multiplayer \
+    --keystore my.keystore --ks-alias me
 adb install-multiple out/multiplayer/*.apk
 ```
 
@@ -131,6 +136,7 @@ Options:
 
 | Option | Meaning |
 | --- | --- |
+| `--content PATH` | required: your content set (the content zip, or a folder holding `content/<release>/`), built into the APK |
 | `--patch FILE` | the patch file (default: the newest found, see Patch files) |
 | `--allow-unofficial` | accept a patch file not signed by the project's release key (with a warning) |
 | `--label TEXT` | the launcher label (default "Offline", "Multiplayer") |
@@ -178,11 +184,10 @@ patch` (version 1.2.3 gives 2101002003). A build made with a newer patch file in
 and keeps its data; rebuilding with the same patch file gives the same code (install it with `adb install -r`). The
 codes are above the date-based ones of earlier patcher builds. `versionName` stays the game's (29.0).
 
-## The game data zip
+## The content set
 
-On its first launch each variant asks for the game's content set as one zip, copied to the phone (for example to
-Downloads) and imported once; the zip can be deleted afterwards. Its gamedata must be the release's (the phone checks
-its sha256). It holds the server's data layout:
+Both variants carry the game's content set in the APK. Give it with `--content`: the content zip, or a folder laid out
+the same way (the server's data layout):
 
 ```
 content/v29/asset_bundle_metadata.json
@@ -192,12 +197,22 @@ content/v29/gamedata/gamedata-static.json
 content/v29/localization/...                the Loc_*.txt files
 ```
 
-The server repository writes it from a content set you have imported and verified there:
-`uv run python tools/data_zip.py --out FILE` (run in the server repository).
+The server repository writes the zip from a content set you have imported and verified there:
+`uv run python tools/data_zip.py --out FILE` (run in the server repository). The build checks it before writing
+anything: the release the patch file serves (the sha256 of its bundle list and gamedata), every bundle of its list
+with its listed size, and the English localization.
 
-The multiplayer variant answers the game's downloads (asset bundles, localization, gamedata) on the phone from this
-data; the server only sends its changes to the gamedata (season times, its News page address), which the phone
-applies to its own copy. A server you join hands out none of the game's files.
+In the APK the bundles are stored (not compressed: they are compressed already) under `assets/bundles/`, where the
+game loads the bundles that come with the app, with the set's bundle manifest as the list of them; the game loads
+every bundle from there and downloads and caches none. The other files (bundle list, gamedata, localization) are
+compressed under `assets/arcane_content/`: the offline variant's server reads the set from the installed APK, the
+multiplayer variant answers the game's other downloads from it, and the server you join only sends its changes to
+the gamedata (season times, its News page address). A build is at most 4 GiB (a larger APK's signature is not
+accepted by Android).
+
+An update installs the whole APK again (about 1.85 GB, with the phone briefly needing room for both the old and the
+new one). Installing over a build of an earlier patcher that imported the content set on the phone removes that
+imported copy and the game's old download cache on the first start, and keeps the accounts.
 
 ## The offline variant's server
 
@@ -207,7 +222,8 @@ release pinned in `emulator.lock` (`version`, `url`, `sha256`; refused when its 
 the first server release is pinned, patch files hold no server and the offline build needs `--emulator-zip PATH` or
 `--server-dir PATH`.
 
-On the phone the server starts as `python -m arcane_server`, checks the imported content set on its first start, and
+On the phone the server starts as `python -m arcane_server`, reads the content set from the installed APK, checks it on
+its first start, and
 keeps its database inside the app. The offline News page shows its items without images: the art is extracted from
 the asset bundles only on a hosted server, not on the phone.
 

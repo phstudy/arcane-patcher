@@ -33,6 +33,7 @@ class Form:
     label: str = ""
     package: str = ""
     emulator_zip: str = ""
+    content: str = ""  # the content set built into the APK
     patch_file: str = ""  # empty: the command line's default (the newest patch file found)
     allow_unofficial: bool = False
     flags: dict[str, bool] = field(default_factory=lambda: {k: True for k, _, _ in FLAGS})
@@ -66,6 +67,8 @@ def _options(form: Form) -> list[str]:
         args.append("--allow-unofficial")
     if form.variant == "offline" and form.emulator_zip:
         args += ["--emulator-zip", form.emulator_zip]
+    if form.content:
+        args += ["--content", form.content]
     for key, flag, _ in FLAGS:
         args.append(flag if form.flags.get(key, True) else "--no-" + flag[2:])
     return args
@@ -103,24 +106,10 @@ def child_env(form: Form) -> dict[str, str]:
     env = dict(os.environ)
     if form.password:
         env[PASSWORD_ENV] = form.password
-    env["PYTHONUNBUFFERED"] = "1"
     return env
 
 
-def _hide_own_console() -> None:  # pragma: no cover - Windows only
-    """A double-clicked console program gets a console window of its own: close it (one started from a terminal
-    shares that terminal's console, which stays)."""
-    if sys.platform != "win32" or not getattr(sys, "frozen", False):
-        return
-    import ctypes
-
-    kernel32 = ctypes.windll.kernel32
-    if kernel32.GetConsoleProcessList((ctypes.c_uint * 2)(), 2) == 1:
-        kernel32.FreeConsole()
-
-
 def run() -> int:  # pragma: no cover - interactive
-    _hide_own_console()
     import tkinter as tk
     from tkinter import filedialog, messagebox, ttk
 
@@ -132,7 +121,7 @@ def run() -> int:  # pragma: no cover - interactive
     form = Form()
     v = {name: tk.StringVar(value=getattr(form, name)) for name in
          ("variant", "apk", "out", "keystore", "ks_alias", "password", "label", "package", "emulator_zip",
-          "patch_file")}
+          "content", "patch_file")}
     v["patch_file"].set(default_patch_file())
     flags = {k: tk.BooleanVar(value=True) for k, _, _ in FLAGS}
     unofficial = tk.BooleanVar(value=False)
@@ -218,6 +207,12 @@ def run() -> int:  # pragma: no cover - interactive
         env[PASSWORD_ENV] = pw
         start(keystore_command(p, alias), env, then=lambda ok: ok and (v["keystore"].set(p), v["ks_alias"].set(alias)))
 
+    def choose_content():
+        p = filedialog.askopenfilename(title="Your content set (built into the APK)",
+                                       filetypes=[("Content set", "*.zip"), ("All files", "*")])
+        if p:
+            v["content"].set(p)
+
     def choose_patch_file():
         p = filedialog.askopenfilename(title="Patch file", filetypes=[("Patch file", "arcane-patch-*.zip"),
                                                                        ("All files", "*")])
@@ -239,6 +234,7 @@ def run() -> int:  # pragma: no cover - interactive
     picker("APK", "apk", choose_apk)
     picker("Output", "out", choose_out)
     picker("Keystore", "keystore", choose_keystore, ("Create…", create_keystore))
+    picker("Content set", "content", choose_content)
     for label, key, show in (("Key alias", "ks_alias", ""), ("Password", "password", "*")):
         ttk.Label(frm, text=label).grid(row=row, column=0, sticky="w", pady=2)
         ttk.Entry(frm, textvariable=v[key], show=show).grid(row=row, column=1, sticky="ew", pady=2)
@@ -291,7 +287,7 @@ def run() -> int:  # pragma: no cover - interactive
 
         def work():
             try:
-                p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env, text=True,
+                p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env, text=True, encoding="utf-8",
                                      bufsize=1, **({"creationflags": 0x08000000} if sys.platform == "win32" else {}))
                 for line in p.stdout:
                     out_queue.put(("line", line))

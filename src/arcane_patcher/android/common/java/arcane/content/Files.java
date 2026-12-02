@@ -86,6 +86,17 @@ public final class Files {
         return out;
     }
 
+    /** The whole stream (closed afterwards). */
+    public static byte[] readBytes(InputStream in) throws IOException {
+        try (InputStream i = in) {
+            java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+            byte[] buf = new byte[1 << 16];
+            int n;
+            while ((n = i.read(buf)) > 0) out.write(buf, 0, n);
+            return out.toByteArray();
+        }
+    }
+
     public static String sha256(byte[] data) {
         return hex(digest().digest(data));
     }

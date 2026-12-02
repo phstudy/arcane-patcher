@@ -9,7 +9,6 @@
  */
 package arcane.offline;
 
-import arcane.content.DataImport;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Intent;
@@ -35,7 +34,6 @@ import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.LinearLayout;
-import android.widget.ProgressBar;
 import android.widget.ScrollView;
 import android.widget.Spinner;
 import android.widget.TextView;
@@ -54,7 +52,7 @@ import java.util.List;
 import java.util.function.IntConsumer;
 
 /**
- * Launcher of the offline build. First run: asks for the game data zip and imports it. Every cold start (ServerProvider
+ * Launcher of the offline build (the APK carries the content set: nothing to import). Every cold start (ServerProvider
  * restarts into this screen when Android restores the game directly): starts the embedded server at the saved game
  * speed and shows the choices: the game speed (1x-7x, the server's game clock; remembered) and the account to play
  * (a club, then one of its members, or a new player; the current account is preselected; export / import an account
@@ -86,12 +84,11 @@ public class SetupActivity extends Activity {
         }
         return name;
     }
-    private static final int PICK_ZIP = 1, EXPORT_ACCOUNT = 2, IMPORT_ACCOUNT = 3;
+    private static final int EXPORT_ACCOUNT = 2, IMPORT_ACCOUNT = 3;
     private static final int MAX_IMPORT_BYTES = 64 << 20;
     private static final String NEW = "new";
     static final String SETTINGS_ACTION = "arcane.offline.action.SETTINGS";
     private static final String SHORTCUT_ID = "settings";
-    private static volatile boolean importing;
 
     private final Handler ui = new Handler(Looper.getMainLooper());
     private TextView title, status, accountHeader, accountStatus, playerLabel, hint;
@@ -107,8 +104,7 @@ public class SetupActivity extends Activity {
     /** How long the loading screen waits before it offers Retry (the first start of a new version takes longest). */
     private static final long WAIT_MS = 4 * 60_000;
     private String nowPlaying = "";  // first line of accountStatus; notices (export, import) go below it
-    private ProgressBar progress;
-    private Button pick, start;
+    private Button start;
     private TextView exportButton, importButton;
     private Spinner clubSpinner, playerSpinner;
     private LinearLayout accountBox;
@@ -170,13 +166,7 @@ public class SetupActivity extends Activity {
         if (!settingsMode) OfflineServer.hold();  // the setup screen starts the server itself (ServerProvider's start is cancelled)
         publishShortcut();
         buildUi();
-        if (importing) {
-            showImporting();
-        } else if (DataImport.isImported(this)) {
-            showChoices();
-        } else {
-            showNeedData(null);
-        }
+        showChoices();
     }
 
     // --- layout ---------------------------------------------------------------------------------------------------
@@ -310,17 +300,7 @@ public class SetupActivity extends Activity {
 
         status = text(15, PARCHMENT);
         status.setPadding(0, dp(4), 0, dp(8));
-        progress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
-        progress.setMax(1000);
-        progress.setProgressTintList(ColorStateList.valueOf(GOLD));
-        progress.setProgressBackgroundTintList(ColorStateList.valueOf(alpha(LAVENDER, 0.4f)));
-        progress.setVisibility(View.GONE);
-        pick = primaryButton("Choose the game data zip");
-        pick.setOnClickListener(v -> chooseZip());
-        pick.setVisibility(View.GONE);
         header.addView(status);
-        header.addView(progress);
-        header.addView(pick, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         buildSpeedSection();
         buildAccountBox();
@@ -685,8 +665,6 @@ public class SetupActivity extends Activity {
         optionsSection.setVisibility(View.GONE);
         accountBox.setVisibility(View.GONE);
         startBar.setVisibility(View.GONE);
-        pick.setVisibility(View.GONE);
-        progress.setVisibility(View.GONE);
         status.setTextColor(PARCHMENT);
         status.setText("Getting the arena ready…");
         loadingBox.setVisibility(View.VISIBLE);
@@ -837,19 +815,7 @@ public class SetupActivity extends Activity {
 
     // --- screens --------------------------------------------------------------------------------------------------
 
-    private void showNeedData(String error) {
-        progress.setVisibility(View.GONE);
-        pick.setVisibility(View.VISIBLE);
-        status.setTextColor(PARCHMENT);
-        status.setText((error != null ? "The game data could not be imported. Check that you chose the game data zip and "
-                + "that the phone has about 1.7 GB free, then choose it again.\n(" + error + ")\n\n" : "")
-                + "The first time, the game needs its data file, the game data zip (about 1.6 GB). Copy it to the phone "
-                + "(for example to Downloads), then choose it below. You can delete the zip afterwards.");
-    }
-
     private void showChoices() {
-        pick.setVisibility(View.GONE);
-        progress.setVisibility(View.GONE);
         speedSection.setVisibility(View.VISIBLE);
         optionsSection.setVisibility(View.VISIBLE);
         accountBox.setVisibility(View.VISIBLE);
@@ -1235,57 +1201,12 @@ public class SetupActivity extends Activity {
                 .show();
     }
 
-    // --- data zip -------------------------------------------------------------------------------------------------
-
-    private void chooseZip() {
-        Intent pickIntent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
-        pickIntent.addCategory(Intent.CATEGORY_OPENABLE);
-        pickIntent.setType("*/*");
-        pickIntent.putExtra(Intent.EXTRA_MIME_TYPES, new String[] {"application/zip", "application/x-zip-compressed", "application/octet-stream"});
-        startActivityForResult(pickIntent, PICK_ZIP);
-    }
-
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
         if (resultCode != RESULT_OK || data == null || data.getData() == null) return;
-        if (requestCode == PICK_ZIP) importZip(data.getData());
-        else if (requestCode == EXPORT_ACCOUNT) export(data.getData());
+        if (requestCode == EXPORT_ACCOUNT) export(data.getData());
         else if (requestCode == IMPORT_ACCOUNT) importAccount(data.getData(), null, null, null);
-    }
-
-    private void showImporting() {
-        pick.setVisibility(View.GONE);
-        progress.setVisibility(View.VISIBLE);
-        status.setVisibility(View.VISIBLE);
-        status.setText("Importing the game data…");
-    }
-
-    private void importZip(Uri uri) {
-        importing = true;
-        showImporting();
-        final android.content.Context app = getApplicationContext();
-        new Thread(() -> {
-            String error = null;
-            try {
-                DataImport.run(app, uri, (done, total, entry) -> {
-                    if (total > 0) ui.post(() -> {
-                        progress.setProgress((int) (done * 1000 / total));
-                        status.setText("Importing the game data… " + (done * 100 / total) + "%");
-                    });
-                });
-            } catch (IOException | RuntimeException e) {
-                android.util.Log.w(OfflineServer.TAG, "data import failed", e);
-                error = e.getMessage() != null ? e.getMessage() : e.toString();
-            }
-            importing = false;
-            final String err = error;
-            ui.post(() -> {
-                if (isFinishing()) return;
-                if (err != null) showNeedData(err);
-                else showChoices();
-            });
-        }, "arcane-offline-import").start();
     }
 
     // --- start ----------------------------------------------------------------------------------------------------

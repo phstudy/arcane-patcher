@@ -9,7 +9,7 @@
  */
 package arcane.multiplayer;
 
-import arcane.content.DataImport;
+import arcane.content.AppContent;
 import arcane.netguard.NetGuard;
 
 import android.Manifest;
@@ -17,7 +17,6 @@ import android.app.Activity;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Typeface;
-import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
@@ -32,7 +31,6 @@ import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
-import android.widget.ProgressBar;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
@@ -47,9 +45,9 @@ import java.net.UnknownHostException;
 import java.nio.charset.StandardCharsets;
 
 /**
- * Launcher of the multiplayer variant. The first time it asks for the game data zip (the player's own copy of the
- * game's files, DataImport): the game's downloads are answered on the phone from it (LoopbackProxy), no server hands
- * them out. Then the player enters the game server's address (e.g. http://203.0.113.5:18080) by typing it,
+ * Launcher of the multiplayer variant. The APK carries the content set (the player's own copy of the game's files,
+ * AppContent): the game loads its bundles from the APK and the proxy answers its other downloads from it
+ * (LoopbackProxy); no server hands them out. The player enters the game server's address (e.g. http://203.0.113.5:18080) by typing it,
  * by scanning the QR code of the server's join page (ScanActivity), or by opening its deep link
  * arcane://connect?url=... (a phone's camera app scanning that code; JoinLink). Whichever way, the address is
  * checked the same way (GET /status/maintenance.json, directly and through the loopback proxy the game uses), saved,
@@ -79,13 +77,11 @@ public final class SetupActivity extends Activity {
     }
     static final String EXTRA_PLAY = "arcane.multiplayer.play";  // connect to the saved server right away (after a restart)
     private static final int TIMEOUT_MS = 10000;
-    private static final int REQ_CAMERA = 1, REQ_SCAN = 2, REQ_DATA = 3;
+    private static final int REQ_CAMERA = 1, REQ_SCAN = 2;
 
     private final Handler ui = new Handler(Looper.getMainLooper());
     private EditText address;
-    private Button play, scan, data;
-    private ProgressBar progress;
-    private boolean importing;
+    private Button play, scan;
     private TextView status;
     private LinearLayout column;
     private boolean busy, launched;
@@ -100,9 +96,7 @@ public final class SetupActivity extends Activity {
         }
         buildUi();
         ServerUrl saved = ProxyProvider.saved(this);
-        if (!DataImport.isImported(this)) {
-            showNeedData(null);
-        } else if (saved != null) {
+        if (saved != null) {
             address.setText(saved.toString());
             say("Last server: " + saved + "\nTap Play, or enter or scan another address to change server.", false);
         } else {
@@ -111,8 +105,7 @@ public final class SetupActivity extends Activity {
         }
         if (i != null && Intent.ACTION_VIEW.equals(i.getAction()) && i.getDataString() != null) {
             fromLink(i.getDataString());
-        } else if (i != null && i.getBooleanExtra(EXTRA_PLAY, false) && saved != null && state == null
-                && DataImport.isImported(this)) {
+        } else if (i != null && i.getBooleanExtra(EXTRA_PLAY, false) && saved != null && state == null) {
             connect();
         }
         if (LoopbackProxy.error() != null) say(LoopbackProxy.error(), true);
@@ -174,11 +167,6 @@ public final class SetupActivity extends Activity {
         play.setOnClickListener(v -> connect());
         scan = Style.secondary(this, "Scan QR code");
         scan.setOnClickListener(v -> scan());
-        data = Style.primary(this, "Choose the game data zip");
-        data.setOnClickListener(v -> chooseZip());
-        progress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
-        progress.setMax(1000);
-        progress.setVisibility(android.view.View.GONE);
         status = Style.text(this, 15, Style.PARCHMENT);
         status.setPadding(0, dp16, 0, 0);
 
@@ -186,11 +174,6 @@ public final class SetupActivity extends Activity {
         card.setOrientation(LinearLayout.VERTICAL);
         card.setPadding(Style.dp(this, 20), Style.dp(this, 20), Style.dp(this, 20), Style.dp(this, 20));
         card.setBackground(Style.shape(this, Style.alpha(Style.VIOLET, 0.92f), 20, Style.alpha(Style.GOLD, 0.45f), 1));
-        LinearLayout.LayoutParams dataAt = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Style.dp(this, 56));
-        dataAt.bottomMargin = Style.dp(this, 20);
-        card.addView(data, dataAt);
-        card.addView(progress, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        data.setVisibility(DataImport.isImported(this) ? android.view.View.GONE : android.view.View.VISIBLE);
         card.addView(label);
         card.addView(address, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         LinearLayout.LayoutParams playAt = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Style.dp(this, 56));
@@ -285,10 +268,6 @@ public final class SetupActivity extends Activity {
     @Override
     protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
-        if (request == REQ_DATA) {
-            if (result == RESULT_OK && data != null && data.getData() != null) importZip(data.getData());
-            return;
-        }
         if (request != REQ_SCAN) return;
         if (result == RESULT_OK && data != null && data.getStringExtra(ScanActivity.EXTRA_URL) != null) {
             address.setText(data.getStringExtra(ScanActivity.EXTRA_URL));
@@ -298,71 +277,10 @@ public final class SetupActivity extends Activity {
         }
     }
 
-    // --- the game data zip ---
-
-    private void showNeedData(String error) {
-        data.setVisibility(android.view.View.VISIBLE);
-        say((error != null ? "The game data could not be imported: " + error + "\n\n" : "")
-                + "The first time, the game needs its data file, the game data zip (about 1.6 GB), made from your own "
-                + "copy of the game (see the patcher's README). Copy it to this phone (for example to Downloads), then "
-                + "choose it here. It is imported once; the zip can be deleted afterwards.", error != null);
-    }
-
-    private void chooseZip() {
-        if (importing) return;
-        Intent pick = new Intent(Intent.ACTION_OPEN_DOCUMENT);
-        pick.addCategory(Intent.CATEGORY_OPENABLE);
-        pick.setType("*/*");
-        pick.putExtra(Intent.EXTRA_MIME_TYPES, new String[] {"application/zip", "application/x-zip-compressed", "application/octet-stream"});
-        startActivityForResult(pick, REQ_DATA);
-    }
-
-    private void importZip(Uri uri) {
-        importing = true;
-        data.setEnabled(false);
-        play.setEnabled(false);
-        progress.setVisibility(android.view.View.VISIBLE);
-        say("Importing the game data…", false);
-        final android.content.Context app = getApplicationContext();
-        new Thread(() -> {
-            String error = null;
-            try {
-                DataImport.run(app, uri, (done, total, entry) -> {
-                    if (total > 0) ui.post(() -> {
-                        progress.setProgress((int) (done * 1000 / total));
-                        say("Importing the game data… " + (done * 100 / total) + "%", false);
-                    });
-                });
-            } catch (java.io.IOException | RuntimeException e) {
-                android.util.Log.w(ProxyProvider.TAG, "data import failed", e);
-                error = e.getMessage() != null ? e.getMessage() : e.toString();
-            }
-            final String err = error;
-            ui.post(() -> {
-                importing = false;
-                data.setEnabled(true);
-                play.setEnabled(true);
-                progress.setVisibility(android.view.View.GONE);
-                if (isFinishing()) return;
-                if (err != null) {
-                    showNeedData(err);
-                    return;
-                }
-                ProxyProvider.useImported(this);
-                data.setVisibility(android.view.View.GONE);
-                say("Game data imported. Enter the game server's address and tap Play.", false);
-            });
-        }, "arcane-multiplayer-import").start();
-    }
-
     // --- connecting ---
 
     private void connect() {
-        if (busy || launched || importing) return;
-        if (!DataImport.isImported(this)) {
-            showNeedData(null);
-            return;
-        }
+        if (busy || launched) return;
         final ServerUrl url;
         try {
             url = ServerUrl.parse(address.getText().toString());
@@ -439,10 +357,24 @@ public final class SetupActivity extends Activity {
     }
 
     /**
-     * null if the server runs the same client release as the imported game data (its gamedata changes are made for
-     * this gamedata), else a message. A server without the delta route is not checked.
+     * null if the server runs the same client release as the content set this APK carries, else a message (the game
+     * would otherwise ask the server for files it does not hand out). Checked: its bundle list (GET /web/release,
+     * "metadata_sha256") and its gamedata changes (made for one gamedata). A server without a route is not checked on
+     * it.
      */
     private String checkRelease(ServerUrl url) {
+        String mismatch = url + " runs a different client release than the content set in this app (%s). Build the app "
+                + "with the content set of that server's release.";
+        try {
+            org.json.JSONObject pins = new org.json.JSONObject(new String(LoopbackProxy.fetch(url, "/web/release"),
+                    StandardCharsets.UTF_8));
+            String theirs = pins.optString("metadata_sha256"), ours = AppContent.metadataSha256(this);
+            if (!theirs.isEmpty() && !ours.isEmpty() && !theirs.equals(ours)) {
+                return String.format(mismatch, "release " + pins.optString("release", "?") + ", another bundle list");
+            }
+        } catch (IOException | org.json.JSONException e) {
+            // an older server: the gamedata check below
+        }
         byte[] delta;
         try {
             delta = LoopbackProxy.fetch(url, "/gamedata/current/gamedata-static.delta");
@@ -450,15 +382,12 @@ public final class SetupActivity extends Activity {
             return null;  // an older server, or none of its business here: the game reports what fails
         }
         try {
-            java.io.File gamedata = new java.io.File(new java.io.File(DataImport.contentDir(this), "gamedata"),
-                    "gamedata-static.bin");
-            arcane.content.GamedataDelta.apply(arcane.content.Files.readBytes(gamedata), delta);
+            arcane.content.GamedataDelta.apply(new arcane.content.LocalCdn(AppContent.set(this), null, null).gamedata(), delta);
             return null;
         } catch (IllegalArgumentException e) {
-            return url + " runs a different client release than this app's game data (" + e.getMessage() + "). Use "
-                    + "the app and game data zip of that server's release.";
+            return String.format(mismatch, e.getMessage());
         } catch (IOException e) {
-            return "The imported game data cannot be read: " + e.getMessage();
+            return "The content set in this app cannot be read: " + e.getMessage();
         }
     }
 

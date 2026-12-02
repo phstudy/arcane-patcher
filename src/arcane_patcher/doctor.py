@@ -76,16 +76,29 @@ def _python(pf) -> Check:
 
 
 def _server(pf, emulator_zip: Path | None, server_dir: Path | None) -> Check:
+    import io
+
+    from arcane_patcher import content_set
+
+    def supported(check: Check, ok: bool) -> Check:
+        if not check.ok or ok:
+            return check
+        return Check("server", False, f"{check.detail}: it cannot read the content set from the APK",
+                     "use a newer server release (one that reads ARCANE_CONTENT_ZIP_BUNDLES)")
+
     if server_dir is not None:
         ok = Path(server_dir).is_dir()
-        return Check("server", ok, f"--server-dir {server_dir}" + ("" if ok else ": not a directory"),
-                     "" if ok else "give the folder of a server checkout")
+        return supported(Check("server", ok, f"--server-dir {server_dir}" + ("" if ok else ": not a directory"),
+                               "" if ok else "give the folder of a server checkout"),
+                         content_set.server_supports(Path(server_dir)))
     if emulator_zip is not None:
         ok = Path(emulator_zip).is_file()
-        return Check("server", ok, f"--emulator-zip {emulator_zip}" + ("" if ok else ": not found"),
-                     "" if ok else "give the path of a server release zip")
+        return supported(Check("server", ok, f"--emulator-zip {emulator_zip}" + ("" if ok else ": not found"),
+                               "" if ok else "give the path of a server release zip"),
+                         content_set.server_zip_supports(Path(emulator_zip)))
     if pf.server:
-        return Check("server", True, f"{Path(pf.server).name} (in the patch file)")
+        return supported(Check("server", True, f"{Path(pf.server).name} (in the patch file)"),
+                         content_set.server_zip_supports(io.BytesIO(pf.read(pf.server))))
     return Check("server", False, "the patch file holds no server release",
                  "build the offline variant with --emulator-zip PATH (a server release zip)")
 
@@ -103,6 +116,31 @@ def _downloads(pf) -> Check:
     return Check("downloads", False, f"{len(pending)} pinned files are downloaded on the first build "
                  f"(checked against their sha256, then kept in {offline.cache_dir()})",
                  "the first build needs an internet connection", blocking=False)
+
+
+CONTENT_HINT = ("give your content set (your content zip, or a folder holding content/<release>/): the APK carries it, "
+                "the game finds it there")
+
+
+def _content(pf, kind: str, content: Path | None) -> list[Check]:
+    """The content set the APK carries: given, the release this patch file serves, and a launcher that reads it."""
+    from arcane_patcher import content_set
+    from arcane_patcher.patch import KIT_DEX
+
+    if content is None:
+        return [Check("content set", False, "none given (--content)", CONTENT_HINT)]
+    out = []
+    try:
+        with content_set.open_checked(Path(content), pf.content) as cs:
+            out.append(Check("content set", True, f"{content}: {pf.content.get('client')}, "
+                             f"{cs.total_size() >> 20} MB built into the APK"))
+    except SystemExit as e:
+        out.append(Check("content set", False, str(e), "give the content set of this release (your content zip, or a "
+                         "folder holding content/<release>/)"))
+    if not content_set.launcher_supports(pf.kit(KIT_DEX[kind])):
+        out.append(Check("content set: launcher", False, f"the launcher in patch file {pf.version} cannot read the "
+                         "content set from the APK", "get the current patch file"))
+    return out
 
 
 APK_HINT = "give your own copy of the v29.0 client (build 1587910) as an .apk or a split bundle (.apkm / .xapk)"
@@ -162,7 +200,8 @@ def _output(out: Path) -> Check:
 def checks(variant: str | None = None, apk: Path | None = None, keystore: Path | None = None,
            ks_alias: str = "androiddebugkey", out: Path | None = None, emulator_zip: Path | None = None,
            server_dir: Path | None = None, options: dict[str, bool] | None = None, patch_file: Path | None = None,
-           allow_unofficial: bool = False, env: dict[str, str] | None = None) -> list[Check]:
+           allow_unofficial: bool = False, env: dict[str, str] | None = None,
+           content: Path | None = None) -> list[Check]:
     """Every requirement of a build with these options (the ones given; a check without its input is skipped).
     `options`: the build options (patch.options_plan's keyword arguments; default all on)."""
     env = os.environ if env is None else env
@@ -174,6 +213,8 @@ def checks(variant: str | None = None, apk: Path | None = None, keystore: Path |
         found.append(_python(pf))
         found.append(_server(pf, emulator_zip, server_dir))
         found.append(_downloads(pf))
+    if pf is not None and variant is not None and variant in pf.variants:
+        found += _content(pf, pf.variants[variant].get("kind"), content)
     # a variant asks about a build: one needs the APK and the keystore, so their absence is not "ready to build"
     if apk is not None:
         found += _apk(apk, variant or "multi", pf, options or {})

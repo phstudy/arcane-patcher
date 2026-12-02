@@ -9,7 +9,7 @@
  */
 package arcane.multiplayer;
 
-import arcane.content.DataImport;
+import arcane.content.AppContent;
 import arcane.content.LocalCdn;
 import arcane.netguard.NetGuard;
 
@@ -33,7 +33,7 @@ import java.util.concurrent.atomic.AtomicInteger;
  * providers are created before any activity, including when Android restores the game straight into its Unity
  * activity (skipping SetupActivity). Also holds the saved server address and knows whether the game runs in this
  * process (SetupActivity: another server needs a restart). It serves no data itself; the proxy serves the client's
- * files from the imported game data (useImported).
+ * files from the content set in the APK (AppContent).
  */
 public final class ProxyProvider extends ContentProvider {
     static final String TAG = "ArcaneMultiplayer";
@@ -49,7 +49,12 @@ public final class ProxyProvider extends ContentProvider {
             NetGuard.setServer(saved.host);  // the only host besides loopback the app may reach
             LoopbackProxy.setUpstream(saved);
         }
-        if (DataImport.isImported(ctx)) useImported(ctx);
+        try {
+            AppContent.prepare(ctx);  // before the game runs
+        } catch (IOException e) {
+            Log.e(TAG, "leftovers of an earlier build not removed", e);
+        }
+        LoopbackProxy.setContent(new LocalCdn(AppContent.set(ctx), AppContent.bundles(ctx), AppContent.localizationSha256(ctx)));
         if (ctx.getApplicationContext() instanceof Application) {
             ((Application) ctx.getApplicationContext()).registerActivityLifecycleCallbacks(new GameTracker());
         }
@@ -59,11 +64,6 @@ public final class ProxyProvider extends ContentProvider {
             Log.e(TAG, "proxy not started", e);
         }
         return true;
-    }
-
-    /** The proxy answers the client's downloads from the imported game data. */
-    static void useImported(Context ctx) {
-        LoopbackProxy.setContent(new LocalCdn(DataImport.contentDir(ctx), DataImport.localizationSha256(ctx)));
     }
 
     /** True while the game's activity exists in this process (the engine is running, connected to the upstream). */

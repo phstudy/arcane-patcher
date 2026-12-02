@@ -10,13 +10,12 @@
 package arcane.multiplayer;
 
 import arcane.content.GamedataDelta;
-import arcane.content.Files;
 import arcane.content.LocalCdn;
+import arcane.content.Source;
 
 import java.io.BufferedInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -40,7 +39,7 @@ import javax.net.ssl.SSLSocket;
  *
  * The client's own files (bundles, localization, gamedata) come from the player's imported content set, not from
  * the server: the /meta answer's download addresses are pointed at this proxy (MetaRewrite) and it answers those
- * paths itself (LocalCdn); the gamedata is the imported one with the server's changes (GamedataDelta, fetched from
+ * paths itself (LocalCdn); the gamedata is the APK's with the server's changes (GamedataDelta, fetched from
  * the server's /gamedata/{version}/gamedata-static.delta). The bundle list (/assets/{version}/metadata) and
  * everything else is forwarded.
  *
@@ -176,25 +175,25 @@ public final class LoopbackProxy {
         }
     }
 
-    // --- the client's files, from the imported content set ---
+    // --- the client's files, from the content set in the APK ---
 
     private static void serveLocal(Socket c, LocalCdn.Kind kind, String path, ServerUrl up) throws IOException {
         LocalCdn content = cdn;
         if (content == null) {
-            respond(c, "404 Not Found", "The game data is not imported: open the app from the launcher and import it.");
+            respond(c, "404 Not Found", "The content set is not loaded: open the app from the launcher.");
             return;
         }
         switch (kind) {
             case ASSET: {
-                File f = content.asset(path);
-                if (f == null) respond(c, "404 Not Found", "no such bundle in the imported game data");
-                else sendFile(c, f, "application/octet-stream");
+                Source.Opened f = content.asset(path);
+                if (f == null) respond(c, "404 Not Found", "no such bundle in the app's content set");
+                else sendStream(c, f, "application/octet-stream");
                 return;
             }
             case LOCALIZATION: {
-                File f = content.localization(path);
-                if (f == null) respond(c, "404 Not Found", "no localization in the imported game data");
-                else sendFile(c, f, "text/plain; charset=utf-8");
+                byte[] f = content.localization(path);
+                if (f == null) respond(c, "404 Not Found", "no localization in the app's content set");
+                else send(c, "200 OK", "text/plain; charset=utf-8", f);
                 return;
             }
             default: {
@@ -210,7 +209,7 @@ public final class LoopbackProxy {
         }
     }
 
-    /** The imported gamedata with the chosen server's changes for `version` (cached per server and version). */
+    /** The APK's gamedata with the chosen server's changes for `version` (cached per server and version). */
     static byte[] servedGamedata(LocalCdn content, String version, ServerUrl up) throws IOException {
         if (up == null) throw new IOException("no game server chosen");
         String key = up + " " + version;
@@ -218,7 +217,7 @@ public final class LoopbackProxy {
             byte[] hit = gamedata.get(key);
             if (hit != null) return hit;
         }
-        byte[] original = Files.readBytes(content.gamedataFile());
+        byte[] original = content.gamedata();
         // the server builds the gamedata's own addresses (its News page) on the address the game reaches it at: this
         // proxy, which forwards them (the app reaches no other host)
         byte[] delta = fetch(up, "/gamedata/" + version + "/gamedata-static.delta", PUBLIC_BASE_HEADER + ": " + localBase);
@@ -407,11 +406,11 @@ public final class LoopbackProxy {
         }
     }
 
-    private static void sendFile(Socket c, File f, String type) throws IOException {
+    private static void sendStream(Socket c, Source.Opened f, String type) throws IOException {
         OutputStream out = c.getOutputStream();
-        out.write(("HTTP/1.1 200 OK\r\nContent-Type: " + type + "\r\nContent-Length: " + f.length()
+        out.write(("HTTP/1.1 200 OK\r\nContent-Type: " + type + "\r\nContent-Length: " + f.length
                 + "\r\nConnection: close\r\n\r\n").getBytes(StandardCharsets.ISO_8859_1));
-        try (InputStream in = new FileInputStream(f)) {
+        try (InputStream in = f.in) {
             copy(in, out);
         }
         out.flush();
@@ -491,7 +490,9 @@ public final class LoopbackProxy {
      */
     public static void main(String[] args) throws Exception {
         setUpstream(ServerUrl.parse(args[1]));
-        if (args.length > 2) setContent(new LocalCdn(new File(args[2]), null));
+        if (args.length > 2) {
+            setContent(new LocalCdn(Source.folder(new File(args[2])), Source.folder(new File(args[2], "assets")), null));
+        }
         start(Integer.parseInt(args[0]));
         System.out.println("ready");
         System.out.flush();

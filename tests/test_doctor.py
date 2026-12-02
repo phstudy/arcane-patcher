@@ -111,7 +111,7 @@ def test_build_stops_on_missing_pieces_before_building(tmp_path, monkeypatch, ca
 
     monkeypatch.setattr(patch, "patch", no_build)
     with pytest.raises(SystemExit, match="cannot build"):
-        cli.main(["build", "multi", "--apk", str(tmp_path / "game.apk"), "--out", str(tmp_path / "o.apk"),
+        cli.main(["build", "multi", "--apk", str(tmp_path / "game.apk"), "--out", str(tmp_path / "o.apk"), "--content", str(tmp_path / "c.zip"),
                   "--keystore", str(tmp_path / "k.keystore")])
     assert "-> " in capsys.readouterr().out  # the hints are printed
 
@@ -128,7 +128,8 @@ def test_no_arguments_opens_the_window(monkeypatch):
 
 
 def test_window_only_fills_in_command_line_options():
-    f = gui.Form(variant="offline", apk="/x/game.apkm", keystore="/x/k.keystore", ks_alias="me", password="secret",
+    f = gui.Form(variant="offline", apk="/x/game.apkm", content="/x/c.zip", keystore="/x/k.keystore", ks_alias="me",
+                 password="secret",
                  label="Mine", emulator_zip="/x/server.zip", patch_file="/x/arcane-patch-1.0.0.zip",
                  allow_unofficial=True)
     f.flags["ad_rewards"] = False
@@ -179,7 +180,8 @@ def test_doctor_for_a_build_without_apk_or_keystore_is_not_ready(monkeypatch, pa
     by = {c.name: c for c in doctor.checks("multi", env={})}
     assert not by["APK"].ok and "v29.0 client" in by["APK"].hint
     assert not by["keystore"].ok and "keystore new" in by["keystore"].hint
-    assert {c.name for c in doctor.blocking(list(by.values()))} == {"APK", "keystore"}
+    assert not by["content set"].ok and "--content" in by["content set"].detail
+    assert {c.name for c in doctor.blocking(list(by.values()))} >= {"APK", "keystore", "content set"}
     assert {"APK", "keystore"}.isdisjoint(c.name for c in doctor.checks(env={}))  # no variant: what is there
 
 

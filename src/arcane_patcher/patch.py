@@ -44,6 +44,7 @@ Every build also:
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
 import re
@@ -173,6 +174,8 @@ def is_bootstrap(name: str, data: bytes) -> bool:
 
 # The options a build takes, as rule sets of the patch file: option -> (rules section, set name), in the order they
 # are applied (after the variant's own sets).
+# the launcher dex of each variant kind (the patch file's kit)
+KIT_DEX = {"offline": "offline.dex", "multiplayer": "multiplayer.dex"}
 OPTION_SETS = {"guest_login": ("lib", "guest_login"), "ad_rewards": ("lib", "ad_rewards"),
                "skip_rate_prompt": ("lib", "rate_prompt"), "store_timers": ("lib", "store_timers"),
                "redeem_code": ("lib", "redeem_code"), "skip_consent": ("dex", "consent")}
@@ -220,17 +223,19 @@ ADDED_ENTRY_TIME = (2024, 2, 27, 0, 0, 0)
 
 def repack(src: Path, dst: Path, signer, tmp: Path, patch: bool, server: str, log_level: str | None,
            nsc: bytes, plan: Plan, rules: dict, extra: dict[str, bytes] | None = None, drop: tuple[str, ...] = (),
-           version_code: int | None = None, min_sdk: int = 21) -> bool:
+           version_code: int | None = None, min_sdk: int = 21, content=None) -> bool:
     """Copy `src` to `dst` without its old signature (patching base resources if `patch`, the game library with the
     rule sets of `plan`), align and sign with `signer` (v2, plus v1 below `min_sdk` 24; apksign.py). `extra`: entries to replace or add (name -> bytes; `.zip` entries are
     stored, others deflated). `drop`: name prefixes of entries left out. Returns True if the bootstrap config was
-    found and patched. `version_code`: android:versionCode of its manifest."""
+    found and patched. `version_code`: android:versionCode of its manifest. `content`: the player's content set
+    (content_set.ContentSet) added under content_set.CONTENT_ROOT, read and written one file at a time."""
     unsigned = tmp / f"{dst.name}.unsigned"
     patched = False
     extra = dict(extra or {})
+    replaced = {name for name, _ in content.apk_entries()} if content is not None else set()
     with zipfile.ZipFile(src) as zin, zipfile.ZipFile(unsigned, "w") as zout:
         for info in zin.infolist():
-            if SIGNATURE_FILE.fullmatch(info.filename) or info.filename.startswith(drop):
+            if SIGNATURE_FILE.fullmatch(info.filename) or info.filename.startswith(drop) or info.filename in replaced:
                 continue
             data = zin.read(info)
             if info.filename in extra:
@@ -250,10 +255,24 @@ def repack(src: Path, dst: Path, signer, tmp: Path, patch: bool, server: str, lo
             added = zipfile.ZipInfo(name, date_time=ADDED_ENTRY_TIME)
             added.external_attr = 0o600 << 16
             zout.writestr(added, data, compress_type=zipfile.ZIP_STORED if name.endswith(".zip") else zipfile.ZIP_DEFLATED)
+        if content is not None:
+            add_content(zout, content)
     dst.parent.mkdir(parents=True, exist_ok=True)
     apksign.zipalign(unsigned, dst)
     signer.sign(dst, min_sdk)
     return patched
+
+
+def add_content(zout: zipfile.ZipFile, content) -> None:
+    """The content set's files where content_set.py puts them: bundles stored (the game loads them from the APK), the
+    rest deflated."""
+    for name, e in content.apk_entries():
+        info = zipfile.ZipInfo(name, date_time=ADDED_ENTRY_TIME)
+        info.external_attr = 0o600 << 16
+        info.compress_type = zipfile.ZIP_STORED if e.stored else zipfile.ZIP_DEFLATED
+        info.file_size = e.size
+        with e.open() as src, zout.open(info, "w") as out:
+            shutil.copyfileobj(src, out, 1 << 20)
 
 
 # --- manifest rebuild ---------------------------------------------------------------------------------------------
@@ -903,11 +922,12 @@ def options_plan(spec: VariantSpec, guest_login: bool = True, ad_rewards: bool =
 
 def customize(tmp: Path, base_apk: Path, splits: dict[str, Path], spec: VariantSpec, server: str, package: str,
               label: str, plan: Plan, rules: dict, server_src: Path | None, pf) -> dict[str, dict[str, bytes]]:
-    """Entries to add / replace per output APK ("base.apk" = the base / single APK)."""
+    """Entries to add / replace per output APK ("base.apk" = the base / single APK); the content set's files are added
+    by repack (add_content)."""
     extra: dict[str, dict[str, bytes]] = {"base.apk": {}}
     extra["base.apk"].update(dex_entries(base_apk, plan, rules))
     extra["base.apk"].update(asset_entries(base_apk, plan, rules))
-    # the content set the setup screen imports and checks (both variants): the client release and its files' hashes
+    # the release of the content set the APK carries (AppContent): its client and its files' hashes
     extra["base.apk"][CONTENT_ASSET] = (json.dumps(pf.content, indent=1, sort_keys=True) + "\n").encode()
     extra["base.apk"][NOTICES_ASSET] = pf.kit("NOTICES.txt")  # the licenses of the third-party code the build adds
     extra["base.apk"][SERVER_ASSET] = server_asset(server)
@@ -1006,12 +1026,13 @@ def patch(apk: Path, out: Path, variant: Variant, keystore: Path, label: str | N
           emulator_zip: Path | None = None, server_dir: Path | None = None, log_level: str | None = None,
           guest_login: bool = True, ad_rewards: bool = True, skip_rate_prompt: bool = True, store_timers: bool = True,
           skip_consent: bool = True, redeem_code: bool = True, patch_file=None, allow_unofficial: bool = False,
-          env: dict[str, str] | None = None) -> Path:
+          env: dict[str, str] | None = None, content: Path | None = None) -> Path:
     """Build `variant` of the input `apk` into `out` (an .apk for a single APK, a directory of splits for a bundle)
     with the rules of a patch file (`patch_file`, default the newest found), signed with `keystore` (password:
     ARCANE_KS_PASS). Every check that needs only the inputs runs first; the output is written only when the whole
-    build succeeded. Returns `out`."""
-    from arcane_patcher import offline
+    build succeeded. `content`: the player's content set (zip or folder) to build into the offline APK
+    (content_set.py). Returns `out`."""
+    from arcane_patcher import content_set, offline
 
     pf = open_patch_file(patch_file, allow_unofficial)
     spec = variant_spec(pf, variant)
@@ -1035,9 +1056,26 @@ def patch(apk: Path, out: Path, variant: Variant, keystore: Path, label: str | N
     if not ORIGINAL_VERSION_CODE < version_code < 1 << 31:
         raise PatchError(f"versionCode {version_code} must be above {ORIGINAL_VERSION_CODE} (the original's) and fit an int")
 
-    with tempfile.TemporaryDirectory() as tmp_s:
+    if content is None:
+        raise PatchError("--content is required: the content set built into the APK (your content zip, or a folder "
+                         "holding content/<release>/)")
+    if not content_set.launcher_supports(pf.kit(KIT_DEX[spec.kind])):
+        raise PatchError(f"patch file {pf.version}: its launcher cannot read the content set from the APK; get the "
+                         "current patch file")
+    cs = content_set.open_checked(Path(content), pf.content)
+    with zipfile.ZipFile(apk) as z:
+        problem = content_set.too_large(apk.stat().st_size, len(z.infolist()), cs)
+    if problem:
+        cs.close()
+        raise PatchError(problem)
+    with tempfile.TemporaryDirectory() as tmp_s, contextlib.ExitStack() as closing:
+        closing.callback(cs.close)
+        print(f"content set: {content} ({cs.total_size() >> 20} MB, built into the APK)")
         tmp = Path(tmp_s)
         server_src = offline.server_source(tmp, emulator_zip, server_dir, pf) if spec.kind == "offline" else None
+        if server_src is not None and not content_set.server_supports(server_src):
+            raise PatchError("the server release cannot read the content set from the APK (ARCANE_CONTENT_ZIP); use a "
+                             "newer server release")
         print(f"{variant}: patch file {pf.version} ({pf.trust}), {rules.get('client', build_id.hex())}, package {pkg}, "
               f"label {label!r}, versionCode {version_code}")
         nsc = compile_nsc()
@@ -1048,7 +1086,8 @@ def patch(apk: Path, out: Path, variant: Variant, keystore: Path, label: str | N
             extra = customize(tmp, apk, {}, spec, server, pkg, label, plan, rules, server_src, pf)
             extra["base.apk"].update(extra.pop(EMBED_ABI_SPLIT, {}))  # the embedded runtime's native libraries
             built = stage / out.name
-            if not repack(apk, built, signer, tmp, True, extra=extra["base.apk"], drop=SINGLE_APK_DROP, **common):
+            if not repack(apk, built, signer, tmp, True, extra=extra["base.apk"], drop=SINGLE_APK_DROP, content=cs,
+                          **common):
                 raise PatchError("bootstrap_config not found in the APK")
         else:
             members = inputs.members
@@ -1062,7 +1101,8 @@ def patch(apk: Path, out: Path, variant: Variant, keystore: Path, label: str | N
             built = stage / "splits"
             for name in sorted(members):
                 is_base = name == "base.apk"
-                found = repack(src / name, built / name, signer, tmp, is_base, extra=extra.get(name), **common)
+                found = repack(src / name, built / name, signer, tmp, is_base, extra=extra.get(name),
+                               content=cs if is_base else None, **common)
                 if is_base and not found:
                     raise PatchError("bootstrap_config not found in base.apk")
         out.parent.mkdir(parents=True, exist_ok=True)

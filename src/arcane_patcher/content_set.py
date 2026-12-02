@@ -1,0 +1,212 @@
+"""The player's content set built into the APK (`build {offline,multi} --content PATH`): one APK with everything in it.
+
+The set the player gives (their content zip, or a folder laid out the same way: content/<client>/...) goes into the
+APK, and nothing is imported or downloaded on the phone:
+
+  BUNDLE_ROOT <bundle>                              every bundle of the set (and its CRC seed), stored, data 4-byte
+                                                    aligned (apksign.zipalign), in place of the input's files of the
+                                                    same name: where the game loads the bundles shipped with the app,
+                                                    straight from the APK (no download, no second copy in its cache)
+  BUNDLE_ROOT INCLUDED_MANIFEST                     the set's own bundle manifest (its "manifest" bundle, unchanged):
+                                                    the game's list of the bundles shipped with the app, so it counts
+                                                    every bundle of the set as shipped
+  CONTENT_ROOT content/<client>/<everything else>   deflated (bundle list, gamedata, localization): the server unpacks
+                                                    these few files on its first start
+
+The offline launcher hands the server the installed APK to read the set from (ARCANE_CONTENT_ZIP,
+ARCANE_CONTENT_ZIP_ROOT = CONTENT_ROOT, ARCANE_CONTENT_ZIP_BUNDLES = BUNDLE_ROOT): the server checks the bundles in place
+and keeps no copy. The multiplayer app's proxy answers the game's other downloads (localization, gamedata) from it.
+
+The set is checked before the build: it is the release the patch file serves (content.json's client and the sha256
+of its bundle list and gamedata), every bundle of its list is there with its listed size, and it has the English
+localization the server falls back to. The project never ships a content set: it comes only from the player at build time.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import zipfile
+from collections.abc import Callable, Iterator
+from dataclasses import dataclass
+from pathlib import Path
+from typing import BinaryIO
+
+from arcane_patcher.patch import PatchError
+
+CONTENT_ROOT = "assets/arcane_content/"
+BUNDLE_ROOT = "assets/bundles/"
+INCLUDED_MANIFEST = "included_manifest"
+MANIFEST_BUNDLE = "manifest"
+# what the launchers need to read the set from the APK (AppContent): a kit without it would build an APK whose game
+# data is never found
+LAUNCHER_MARKER = b"Larcane/content/AppContent;"
+# the server setting the offline launcher passes for where the APK holds the bundles: a server release without it
+# cannot read the set from the APK
+SERVER_MARKER = "ARCANE_CONTENT_ZIP_BUNDLES"
+SERVER_CONFIG = "src/arcane_server/config.py"
+FALLBACK_LANGUAGE = "English"
+REQUIRED = ("asset_bundle_metadata.json", f"assets/{MANIFEST_BUNDLE}", "gamedata/gamedata-static.bin",
+            "gamedata/gamedata-static.json", f"localization/Loc_{FALLBACK_LANGUAGE}.txt")
+
+
+@dataclass(frozen=True)
+class Entry:
+    """A file of the set: its path in the set (`rel`), size, and how to read it."""
+
+    rel: str
+    size: int
+    open: Callable[[], BinaryIO]
+
+    @property
+    def stored(self) -> bool:
+        return self.rel.startswith("assets/")
+
+
+class ContentSet:
+    """content/<client>/ of a content zip or folder."""
+
+    def __init__(self, path: Path, client: str):
+        self.path, self.client = Path(path), client
+        self.prefix = f"content/{client}/"
+        self._zip: zipfile.ZipFile | None = None
+        if self.path.is_file():
+            try:
+                self._zip = zipfile.ZipFile(self.path)
+            except zipfile.BadZipFile:
+                raise PatchError(f"--content {self.path}: not a zip file") from None
+            self._entries = {i.filename[len(self.prefix):]: i for i in self._zip.infolist()
+                             if i.filename.startswith(self.prefix) and not i.is_dir()}
+        elif self.path.is_dir():
+            base = self.path / "content" / client
+            self._entries = {f.relative_to(base).as_posix(): f for f in sorted(base.rglob("*")) if f.is_file()} \
+                if base.is_dir() else {}
+        else:
+            raise PatchError(f"--content {self.path}: not found (give your content zip, or a folder holding "
+                             f"content/{client}/)")
+        if not self._entries:
+            raise PatchError(f"--content {self.path} holds no content set {self.prefix} (this build serves the "
+                             f"{client} release: give the content set of that release)")
+        for rel in self._entries:
+            if rel.startswith("/") or ".." in rel.split("/") or "\\" in rel:
+                raise PatchError(f"--content {self.path}: unsafe path {self.prefix}{rel}")
+
+    def close(self) -> None:
+        if self._zip is not None:
+            self._zip.close()
+
+    def __enter__(self) -> ContentSet:
+        return self
+
+    def __exit__(self, *exc) -> None:
+        self.close()
+
+    def _size(self, rel: str) -> int:
+        e = self._entries[rel]
+        return e.file_size if isinstance(e, zipfile.ZipInfo) else e.stat().st_size
+
+    def _opener(self, rel: str) -> Callable[[], BinaryIO]:
+        e = self._entries[rel]
+        if isinstance(e, zipfile.ZipInfo):
+            return lambda: self._zip.open(e)
+        return lambda: e.open("rb")
+
+    def read(self, rel: str) -> bytes:
+        with self._opener(rel)() as f:
+            return f.read()
+
+    def entries(self) -> Iterator[Entry]:
+        """Every file of the set, bundles last (the small files first: the APK's central directory lists them early)."""
+        for rel in sorted(self._entries, key=lambda r: (r.startswith("assets/"), r)):
+            yield Entry(rel, self._size(rel), self._opener(rel))
+
+    def apk_entries(self) -> Iterator[tuple[str, Entry]]:
+        """(name in the APK, file) for every file the APK gets: the bundles under BUNDLE_ROOT, the set's manifest
+        again as INCLUDED_MANIFEST, the rest under CONTENT_ROOT."""
+        for e in self.entries():
+            if e.stored:
+                yield BUNDLE_ROOT + e.rel.removeprefix("assets/"), e
+                if e.rel == f"assets/{MANIFEST_BUNDLE}":
+                    yield BUNDLE_ROOT + INCLUDED_MANIFEST, e
+            else:
+                yield f"{CONTENT_ROOT}{self.prefix}{e.rel}", e
+
+    def total_size(self) -> int:
+        return sum(self._size(r) for r in self._entries)
+
+    def problems(self, content: dict) -> list[str]:
+        """What keeps this set from being the release `content` (the patch file's content.json) describes."""
+        out = [f"missing {self.prefix}{r}" for r in REQUIRED if r not in self._entries]
+        if out:
+            return out
+        try:
+            meta = json.loads(self.read("asset_bundle_metadata.json").decode("utf-8"))
+            listed = {b["bundleName"]: int(b.get("downloadSizeByte", -1)) for b in meta.get("bundleInfo", [])}
+        except (ValueError, KeyError, TypeError, AttributeError) as e:
+            return [f"{self.prefix}asset_bundle_metadata.json is not a bundle list ({e})"]
+        if not listed:
+            return [f"{self.prefix}asset_bundle_metadata.json lists no bundles"]
+        missing = sorted(n for n in listed if f"assets/{n}" not in self._entries)
+        if missing:
+            out.append(f"{len(missing)} of {len(listed)} bundles missing (e.g. {', '.join(missing[:3])})")
+        sized = sorted(n for n, s in listed.items() if f"assets/{n}" in self._entries and self._size(f"assets/{n}") != s)
+        if sized:
+            out.append(f"{len(sized)} bundles differ in size from the bundle list (e.g. {', '.join(sized[:3])})")
+        want = content.get("metadata_sha256")
+        if want and hashlib.sha256(self.read("asset_bundle_metadata.json")).hexdigest() != want:
+            out.append("asset_bundle_metadata.json is not this release's bundle list (sha256 differs): the content set of "
+                       "another game version")
+        want = content.get("gamedata_sha256")
+        if want and hashlib.sha256(self.read("gamedata/gamedata-static.bin")).hexdigest() != want:
+            out.append("gamedata/gamedata-static.bin is not this release's (sha256 differs): the content set of "
+                       "another game version")
+        return out
+
+
+def open_checked(path: Path, content: dict) -> ContentSet:
+    """The content set at `path`, checked against the release `content` (PatchError listing every problem)."""
+    client = content.get("client", "")
+    cs = ContentSet(path, client)
+    if problems := cs.problems(content):
+        cs.close()
+        raise PatchError(f"--content {path} is not the {client} content set:\n  - " + "\n  - ".join(problems))
+    return cs
+
+
+# the most the build adds to the input besides the content set (server runtimes, payload, dex), with room to spare
+BUILD_ADDS = 256 << 20
+
+
+def too_large(apk_size: int, apk_files: int, cs: ContentSet) -> str:
+    """Why the APK with this content set could not be signed, "" when it fits (apksign.APK_LIMIT_HINT: under 4 GiB
+    and 65535 files), checked before the build writes gigabytes."""
+    from arcane_patcher.apksign import APK_LIMIT_HINT
+
+    size = apk_size + cs.total_size() + BUILD_ADDS
+    files = apk_files + len(cs._entries) + 64
+    if size >= 1 << 32 or files >= 0xFFFF:
+        return (f"the APK with this content set would be about {size / (1 << 30):.1f} GiB with about {files} files; "
+                f"{APK_LIMIT_HINT}")
+    return ""
+
+
+def launcher_supports(dex: bytes) -> bool:
+    """The kit's launcher (offline.dex or multiplayer.dex) reads the content set from the APK."""
+    return LAUNCHER_MARKER in dex
+
+
+def server_supports(server_src: Path) -> bool:
+    """The server release reads the content set from the APK (ARCANE_CONTENT_ZIP_BUNDLES)."""
+    try:
+        return SERVER_MARKER in (Path(server_src) / SERVER_CONFIG).read_text(encoding="utf-8")
+    except OSError:
+        return False
+
+
+def server_zip_supports(zip_path: Path) -> bool:
+    """server_supports for a server release zip, without unpacking it."""
+    try:
+        with zipfile.ZipFile(zip_path) as z:
+            return SERVER_MARKER in z.read(SERVER_CONFIG).decode("utf-8")
+    except (OSError, KeyError, zipfile.BadZipFile):
+        return False

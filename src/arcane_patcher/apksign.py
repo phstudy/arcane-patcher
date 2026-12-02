@@ -52,6 +52,13 @@ class AliasMissingError(ApkSignError):
 _LOCAL = struct.Struct("<IHHHHHIIIHH")  # local file header, 30 bytes
 _CENTRAL = struct.Struct("<IHHHHHHIIIHHHHHII")  # central directory record, 46 bytes
 _EOCD = struct.Struct("<IHHHHIIH")  # end of central directory, 22 bytes
+_ZIP64_LOCATOR = struct.Struct("<IIQI")  # zip64 end of central directory locator, 20 bytes
+_ZIP64_EOCD = struct.Struct("<IQHHIIQQQQ")  # zip64 end of central directory record, 56 bytes
+_ZIP64_LOCATOR_SIG, _ZIP64_EOCD_SIG, _ZIP64_EXTRA_ID = 0x07064B50, 0x06064B50, 0x0001
+# An APK's signature (v2/v3) is refused on a zip64 archive ("ZIP64 APK not supported", ApkSigningBlockUtils.findSignature
+# in the Android framework): a signed APK keeps 32-bit offsets, so it stays under 4 GiB and 65535 entries.
+APK_LIMIT_HINT = ("an APK must stay under 4 GiB and 65535 files: Android does not accept the signature of a larger "
+                  "(zip64) APK")
 _LOCAL_SIG, _CENTRAL_SIG, _EOCD_SIG, _DESCRIPTOR_SIG = 0x04034B50, 0x02014B50, 0x06054B50, 0x08074B50
 
 ALIGNMENT = 4  # every stored entry's data
@@ -71,8 +78,57 @@ class _Entry:
     compressed_size: int
 
 
+def _zip64_eocd(f: BinaryIO, eocd_pos: int) -> tuple[int, int, int]:
+    """(entries, central directory size, offset) from the zip64 end of central directory the locator before the end
+    of central directory at `eocd_pos` points to."""
+    if eocd_pos < _ZIP64_LOCATOR.size:
+        raise ApkSignError("damaged zip64 archive (no zip64 locator)")
+    f.seek(eocd_pos - _ZIP64_LOCATOR.size)
+    sig, disk, offset, disks = _ZIP64_LOCATOR.unpack(f.read(_ZIP64_LOCATOR.size))
+    if sig != _ZIP64_LOCATOR_SIG or disk or disks != 1:
+        raise ApkSignError("damaged zip64 archive (bad zip64 locator)")
+    f.seek(offset)
+    rec = _ZIP64_EOCD.unpack(f.read(_ZIP64_EOCD.size))
+    if rec[0] != _ZIP64_EOCD_SIG:
+        raise ApkSignError("damaged zip64 archive (bad zip64 end of central directory)")
+    return rec[7], rec[8], rec[9]
+
+
+def _classic_central(name: str, rec: tuple, raw: bytes, nlen: int, xlen: int) -> tuple[bytes, int, int]:
+    """A central directory record whose sizes or offset sit in a zip64 extra field (Python's zipfile writes one for an
+    entry past 2 GiB into the archive) rewritten with the 32-bit fields and without that extra field; (record,
+    compressed size, local header offset). ApkSignError when a value does not fit 32 bits."""
+    csize, usize, local_offset = rec[8], rec[9], rec[16]
+    extra = raw[_CENTRAL.size + nlen:_CENTRAL.size + nlen + xlen]
+    kept, values = b"", None
+    p = 0
+    while p + 4 <= len(extra):
+        hid, hlen = struct.unpack_from("<HH", extra, p)
+        if hid == _ZIP64_EXTRA_ID:
+            values = extra[p + 4:p + 4 + hlen]
+        else:
+            kept += extra[p:p + 4 + hlen]
+        p += 4 + hlen
+    if values is None:
+        raise ApkSignError(f"{name}: damaged zip64 entry (no zip64 extra field)")
+    q = 0
+    fields = []
+    for v in (usize, csize, local_offset):  # the extra field holds only the ones set to 0xFFFFFFFF, in this order
+        if v == 0xFFFFFFFF:
+            v = struct.unpack_from("<Q", values, q)[0]
+            q += 8
+        fields.append(v)
+    usize, csize, local_offset = fields
+    if max(usize, csize, local_offset) >= 0xFFFFFFFF:
+        raise ApkSignError(f"{name}: lies beyond 4 GiB in the archive; {APK_LIMIT_HINT}")
+    head = _CENTRAL.pack(*rec[:8], csize, usize, nlen, len(kept), *rec[12:16], local_offset)
+    comment = raw[_CENTRAL.size + nlen + xlen:]
+    return head + raw[_CENTRAL.size:_CENTRAL.size + nlen] + kept + comment, csize, local_offset
+
+
 def _read_entries(f: BinaryIO) -> tuple[list[_Entry], bytes]:
-    """The zip's entries in file order and its archive comment."""
+    """The zip's entries in file order and its archive comment. A zip64 archive (Python's zipfile writes one past
+    2 GiB) is read too; its entries come back with 32-bit records, so the copy written from them is a classic zip."""
     f.seek(0, os.SEEK_END)
     size = f.tell()
     tail_len = min(size, _EOCD.size + 0xFFFF)
@@ -91,7 +147,9 @@ def _read_entries(f: BinaryIO) -> tuple[list[_Entry], bytes]:
     if disk or cd_disk or n_disk != n_total:
         raise ApkSignError("multi-disk zip files are not supported")
     if n_total == 0xFFFF or cd_offset == 0xFFFFFFFF or cd_size == 0xFFFFFFFF:
-        raise ApkSignError("zip64 archives are not supported")
+        n_total, cd_size, cd_offset = _zip64_eocd(f, size - tail_len + pos)
+    if n_total >= 0xFFFF:
+        raise ApkSignError(f"{n_total} files; {APK_LIMIT_HINT}")
     comment = tail[pos + _EOCD.size:]
     f.seek(cd_offset)
     cd = f.read(cd_size)
@@ -102,12 +160,13 @@ def _read_entries(f: BinaryIO) -> tuple[list[_Entry], bytes]:
         if rec[0] != _CENTRAL_SIG:
             raise ApkSignError("damaged zip central directory")
         method, csize, usize, nlen, xlen, clen, local_offset = rec[4], rec[8], rec[9], rec[10], rec[11], rec[12], rec[16]
-        if 0xFFFFFFFF in (csize, usize, local_offset):
-            raise ApkSignError("zip64 archives are not supported")
         end = p + _CENTRAL.size + nlen + xlen + clen
         raw_name = cd[p + _CENTRAL.size:p + _CENTRAL.size + nlen]
         name = raw_name.decode("utf-8" if rec[3] & 0x800 else "cp437")
-        entries.append(_Entry(name, local_offset, cd[p:end], method, csize))
+        central = cd[p:end]
+        if 0xFFFFFFFF in (csize, usize, local_offset):
+            central, csize, local_offset = _classic_central(name, rec, central, nlen, xlen)
+        entries.append(_Entry(name, local_offset, central, method, csize))
         p = end
     entries.sort(key=lambda e: e.local_offset)
     return entries, comment
@@ -159,6 +218,8 @@ class _ZipWriter:
         name = f.read(nlen)
         extra = f.read(xlen)
         data = f.read(e.compressed_size)
+        if any(hid == _ZIP64_EXTRA_ID for hid, _ in _extra_records(extra)):
+            raise ApkSignError(f"{e.name}: a single file of 2 GiB or more; {APK_LIMIT_HINT}")
         if flags & 0x08:  # a data descriptor follows the data
             sig = f.read(4)
             data += sig + f.read(12 if struct.unpack("<I", sig)[0] == _DESCRIPTOR_SIG else 8)
@@ -186,7 +247,8 @@ class _ZipWriter:
         cd = b"".join(self.central)
         n = len(self.central)
         if n >= 0xFFFF or self.out.tell() + len(cd) >= 0xFFFFFFFF:
-            raise ApkSignError("the APK is too large for a non-zip64 archive")
+            raise ApkSignError(f"the APK would be {(self.out.tell() + len(cd)) / (1 << 30):.2f} GiB with {n} files; "
+                               f"{APK_LIMIT_HINT}")
         return cd, _EOCD.pack(_EOCD_SIG, 0, 0, n, n, len(cd), self.out.tell(), 0)
 
 

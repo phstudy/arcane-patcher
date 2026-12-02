@@ -1,6 +1,6 @@
 """arcane-patcher: build a variant of your own v29 APK.
 
-    arcane-patcher build {offline,multi} --apk PATH --out PATH --keystore PATH [--ks-alias A]
+    arcane-patcher build {offline,multi} --apk PATH --content PATH --out PATH --keystore PATH [--ks-alias A]
         [--patch FILE] [--allow-unofficial] [--label TEXT] [--package NAME] [--version-code N]
         [--emulator-zip PATH | --server-dir PATH]
     arcane-patcher doctor [{offline,multi}] [--apk PATH] [--out PATH] [--keystore PATH] ...
@@ -54,6 +54,9 @@ def _build_options(b: argparse.ArgumentParser, required: bool) -> None:
                                                        "(development)")
     src.add_argument("--server-dir", type=Path, help="offline: a server checkout instead of the patch file's release "
                                                      "(development)")
+    b.add_argument("--content", type=Path, metavar="PATH", required=required,
+                   help="your content set (your content zip, or a folder holding content/<release>/), built into the "
+                        "APK: one APK to install, nothing to import or download on the phone")
     for flag, what in FLAGS:
         b.add_argument(f"--{flag}", action=argparse.BooleanOptionalAction, default=True, help=f"{what} (default on)")
 
@@ -95,11 +98,20 @@ def _doctor(a: argparse.Namespace) -> list:
     from arcane_patcher import doctor
 
     return doctor.checks(a.variant, a.apk, a.keystore, a.ks_alias, a.out, a.emulator_zip, a.server_dir,
-                         options(a), a.patch, a.allow_unofficial)
+                         options(a), a.patch, a.allow_unofficial, content=a.content)
 
 
 def options(a: argparse.Namespace) -> dict[str, bool]:
     return {flag.replace("-", "_"): getattr(a, flag.replace("-", "_")) for flag, _ in FLAGS}
+
+
+def _line_buffered_output() -> None:
+    """Each line goes out as it is printed, also into a pipe: the window shows a build's progress as it runs; in
+    UTF-8, as the window decodes it (Windows would write the ANSI code page). The packaged program reads neither
+    PYTHONUNBUFFERED nor PYTHONIOENCODING from the environment."""
+    for stream in (sys.stdout, sys.stderr):
+        if stream is not None and hasattr(stream, "reconfigure"):
+            stream.reconfigure(line_buffering=True, encoding="utf-8")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -108,6 +120,7 @@ def main(argv: list[str] | None = None) -> int:
         from arcane_patcher import gui
 
         return gui.run()
+    _line_buffered_output()
     a = parser().parse_args(argv)
     if a.command == "gui":
         from arcane_patcher import gui
@@ -136,7 +149,7 @@ def main(argv: list[str] | None = None) -> int:
           version_code=a.version_code, emulator_zip=a.emulator_zip, server_dir=a.server_dir, log_level=a.log_level,
           guest_login=a.guest_login, ad_rewards=a.ad_rewards, skip_rate_prompt=a.skip_rate_prompt,
           store_timers=a.store_timers, skip_consent=a.skip_consent, redeem_code=a.redeem_code, patch_file=a.patch,
-          allow_unofficial=a.allow_unofficial)
+          allow_unofficial=a.allow_unofficial, content=a.content)
     return 0
 
 

@@ -10,7 +10,6 @@
 package arcane.content;
 
 import java.io.ByteArrayOutputStream;
-import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
@@ -21,8 +20,8 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * The client's download paths answered from the player's own imported content set (DataImport), as a game server's
- * content routes answer them:
+ * The client's download paths answered from the content set the APK carries (AppContent), as a game server's content
+ * routes answer them:
  *
  *   GET /assets/{version}/{bundle}                  the bundle file (assets/{bundle}; the name percent-decoded, and
  *                                                   only a name of the imported bundle list, asset_bundle_metadata.json);
@@ -44,18 +43,16 @@ public final class LocalCdn {
     private static final Pattern GAMEDATA = Pattern.compile("/gamedata/([^/?]+)/gamedata-static\\.bin");
     private static final Pattern BUNDLE_NAME = Pattern.compile("\"bundleName\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"");
 
-    private final File contentDir;
+    private final Source set;  // the set's files: asset_bundle_metadata.json, gamedata/, localization/
+    private final Source bundles;  // its bundles by name
     private final Map<String, String> localizationSha256;  // null: any present file
     private final Map<String, Boolean> pinned = new HashMap<>();
-    private Set<String> bundles;  // the imported bundle list's names (read once)
+    private Set<String> bundleNames;  // the bundle list's names (read once)
 
-    public LocalCdn(File contentDir, Map<String, String> localizationSha256) {
-        this.contentDir = contentDir;
+    public LocalCdn(Source set, Source bundles, Map<String, String> localizationSha256) {
+        this.set = set;
+        this.bundles = bundles;
         this.localizationSha256 = localizationSha256;
-    }
-
-    public File contentDir() {
-        return contentDir;
     }
 
     /** What kind of local path `path` (query stripped) is for `method`. */
@@ -79,13 +76,12 @@ public final class LocalCdn {
      * The bundle file of an asset path, or null when it names no bundle of the imported list (or the set lacks the
      * file). The name is percent-decoded (UTF-8; some bundle names have spaces).
      */
-    public File asset(String path) throws IOException {
+    public Source.Opened asset(String path) throws IOException {
         Matcher m = ASSET.matcher(path);
         if (!m.matches()) return null;
         String name = percentDecode(m.group(2));
         if (name == null || !isSafeName(name) || !bundleNames().contains(name)) return null;
-        File f = new File(new File(contentDir, "assets"), name);
-        return f.isFile() ? f : null;
+        return bundles.open(name);
     }
 
     static boolean isSafeName(String name) {
@@ -116,18 +112,18 @@ public final class LocalCdn {
         return new String(out.toByteArray(), StandardCharsets.UTF_8);
     }
 
-    /** The names of the imported bundle list (asset_bundle_metadata.json). */
+    /** The names of the set's bundle list (asset_bundle_metadata.json); the list's own "manifest" bundle too. */
     public synchronized Set<String> bundleNames() throws IOException {
-        if (bundles == null) bundles = bundleNames(new File(contentDir, "asset_bundle_metadata.json"));
-        return bundles;
-    }
-
-    public static Set<String> bundleNames(File metadataJson) throws IOException {
-        Set<String> out = new HashSet<>();
-        if (!metadataJson.isFile()) return out;
-        Matcher m = BUNDLE_NAME.matcher(new String(Files.readBytes(metadataJson), StandardCharsets.UTF_8));
-        while (m.find()) out.add(jsonUnescape(m.group(1)));
-        return out;
+        if (bundleNames == null) {
+            byte[] json = set.read("asset_bundle_metadata.json");
+            Set<String> out = new HashSet<>();
+            if (json != null) {
+                Matcher m = BUNDLE_NAME.matcher(new String(json, StandardCharsets.UTF_8));
+                while (m.find()) out.add(jsonUnescape(m.group(1)));
+            }
+            bundleNames = out;
+        }
+        return bundleNames;
     }
 
     static String jsonUnescape(String s) {
@@ -158,29 +154,30 @@ public final class LocalCdn {
         return out.toString();
     }
 
-    /** The localization file of a localization path (the English one when the language is absent or not the pinned file). */
-    public File localization(String path) throws IOException {
+    /** The localization file of a localization path (the English one when the language is absent or not the pinned
+     *  file), null when the set has neither. */
+    public byte[] localization(String path) throws IOException {
         Matcher m = LOC.matcher(path);
         if (!m.matches()) return null;
         String lang = m.group(2);
-        File dir = new File(contentDir, "localization");
-        File f = new File(dir, "Loc_" + lang + ".txt");
-        if (!lang.equals(FALLBACK_LANGUAGE) && !isPinned(lang, f)) f = new File(dir, "Loc_" + FALLBACK_LANGUAGE + ".txt");
-        return f.isFile() ? f : null;
+        byte[] own = set.read("localization/Loc_" + lang + ".txt");
+        if (lang.equals(FALLBACK_LANGUAGE) || (own != null && isPinned(lang, own))) return own;
+        return set.read("localization/Loc_" + FALLBACK_LANGUAGE + ".txt");
     }
 
-    private synchronized boolean isPinned(String lang, File f) throws IOException {
+    private synchronized boolean isPinned(String lang, byte[] data) {
         Boolean ok = pinned.get(lang);
         if (ok == null) {
-            if (!f.isFile()) ok = false;
-            else if (localizationSha256 == null) ok = true;
-            else ok = Files.sha256(f).equals(localizationSha256.get(lang));
+            ok = localizationSha256 == null || Files.sha256(data).equals(localizationSha256.get(lang));
             pinned.put(lang, ok);
         }
         return ok;
     }
 
-    public File gamedataFile() {
-        return new File(new File(contentDir, "gamedata"), "gamedata-static.bin");
+    /** The set's gamedata (the client's, before the server's changes). */
+    public byte[] gamedata() throws IOException {
+        byte[] g = set.read("gamedata/gamedata-static.bin");
+        if (g == null) throw new IOException("the content set has no gamedata/gamedata-static.bin");
+        return g;
     }
 }

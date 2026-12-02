@@ -26,7 +26,7 @@ from arcane_patcher import kit, offline
 ROOT = Path(__file__).resolve().parents[1]
 JAVA_SRC = kit.ANDROID_DIR / "multiplayer" / "java" / "arcane" / "multiplayer"
 CONTENT_SRC = kit.ANDROID_DIR / "common" / "java" / "arcane" / "content"
-PLAIN_CONTENT = ("Files", "GamedataDelta", "LocalCdn")  # Android-free shared classes
+PLAIN_CONTENT = ("Files", "GamedataDelta", "LocalCdn", "Source")  # Android-free shared classes
 TEST_JAVA = ROOT / "tests" / "java" / "arcane" / "multiplayer"
 PLAIN_JAVA = ("ServerUrl", "LoopbackProxy", "JoinLink", "MetaRewrite")  # Android-free, and no library needed
 pytestmark = pytest.mark.skipif(not (shutil.which("javac") and shutil.which("java")), reason="no JDK")
@@ -372,13 +372,13 @@ def test_proxy_serves_the_clients_files_from_the_imported_data(classes, tmp_path
         up.sock.close()
 
 
-def test_proxy_without_imported_data_serves_no_client_files(classes):
+def test_proxy_without_its_content_set_serves_no_client_files(classes):
     up = Upstream()
     proxy_port = _free_port()
     proc = _start_proxy(classes, proxy_port, f"localhost:{up.port}")
     try:
         res = _request(proxy_port, b"GET /assets/v1/bundle_a HTTP/1.1\r\nHost: x\r\n\r\n")
-        assert res.startswith(b"HTTP/1.1 404") and b"not imported" in res and not up.heads
+        assert res.startswith(b"HTTP/1.1 404") and b"content set is not loaded" in res and not up.heads
     finally:
         proc.kill()
         proc.wait()

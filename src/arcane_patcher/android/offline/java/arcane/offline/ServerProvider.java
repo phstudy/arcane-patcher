@@ -18,6 +18,10 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.util.Log;
 
+import arcane.content.AppContent;
+
+import java.io.IOException;
+
 /**
  * Created at every start of the game process, before any activity. It makes the setup screen come first: when the
  * game activity is created in a process whose setup screen did not open it (Android restored the task straight into
@@ -56,6 +60,11 @@ public final class ServerProvider extends ContentProvider {
             @Override
             public void onActivityDestroyed(Activity activity) {}
         });
+        try {
+            AppContent.prepare(getContext());  // before the game runs
+        } catch (IOException e) {
+            Log.e(OfflineServer.TAG, "leftovers of an earlier build not removed", e);
+        }
         OfflineServer.startSoon(getContext());
         return true;
     }
