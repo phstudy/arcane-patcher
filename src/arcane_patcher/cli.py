@@ -19,6 +19,7 @@ the same checks first. Started without arguments (e.g. by a double-click), the p
 from __future__ import annotations
 
 import argparse
+import errno
 import os
 import sys
 from pathlib import Path
@@ -163,20 +164,60 @@ def _line_buffered_output() -> None:
             stream.reconfigure(line_buffering=True, encoding="utf-8")
 
 
+def _reader_closed(e: OSError) -> bool:
+    """Whether a failed write to stdout means its reader closed the pipe: EPIPE (BrokenPipeError) everywhere, and on
+    Windows also EINVAL, which a write after the reader's close reports there (ERROR_NO_DATA, mapped to EINVAL:
+    CPython issue 79935)."""
+    return isinstance(e, BrokenPipeError) or (os.name == "nt" and e.errno == errno.EINVAL)
+
+
+class _Stdout:
+    """sys.stdout while the program runs: a write or flush its closed reader refuses becomes BrokenPipeError on every
+    platform; anything else passes through unchanged."""
+
+    def __init__(self, stream) -> None:
+        self._stream = stream
+
+    def write(self, text: str) -> int:
+        try:
+            return self._stream.write(text)
+        except OSError as e:
+            if _reader_closed(e):
+                raise BrokenPipeError(errno.EPIPE, "the reader closed the pipe") from e
+            raise
+
+    def flush(self) -> None:
+        try:
+            self._stream.flush()
+        except OSError as e:
+            if _reader_closed(e):
+                raise BrokenPipeError(errno.EPIPE, "the reader closed the pipe") from e
+            raise
+
+    def __getattr__(self, name: str):
+        return getattr(self._stream, name)
+
+
 def main(argv: list[str] | None = None) -> int:
     """The program (both entry points: python -m arcane_patcher and the packaged download). A reader that stops early
-    (`| head`, `| grep -q`, quitting less) ends it quietly with status 1, as Python's note on SIGPIPE recommends: no
-    traceback, and stdout pointed at devnull so the flush at exit cannot fail again."""
+    (`| head`, `| grep -q`, quitting less) ends it quietly with status 1 on every platform, as Python's note on SIGPIPE
+    recommends: no traceback, and stdout pointed at devnull so the flush at interpreter exit cannot fail again (that
+    failure would change the status to 120, sys.exit's documentation)."""
+    real = sys.stdout
+    if real is not None:
+        sys.stdout = _Stdout(real)
     try:
         code = _main(argv)
         if sys.stdout is not None:
             sys.stdout.flush()  # a closed pipe shows here, inside the try
         return code
     except BrokenPipeError:
-        if sys.stdout is not None:
+        if real is not None:
             devnull = os.open(os.devnull, os.O_WRONLY)
-            os.dup2(devnull, sys.stdout.fileno())
+            os.dup2(devnull, real.fileno())
         return 1
+    finally:
+        sys.stdout = real
 
 
 def _main(argv: list[str] | None = None) -> int:
