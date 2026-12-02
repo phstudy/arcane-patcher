@@ -24,6 +24,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 DENYLIST_ENV = "ARCANE_PRIVATE_DENYLIST"
+DENYLIST_GIT_CONFIG = "arcane.privateDenylist"  # this checkout's git config (not tracked): where the hooks find it
 _W = re.IGNORECASE
 
 
@@ -127,15 +128,35 @@ def problems(root: Path, denylist: Path | None) -> list[str]:
     return out
 
 
+def private_list(given: Path | None, root: Path) -> Path | None:
+    """The private list: --denylist, else the environment variable, else this checkout's git config."""
+    if given:
+        return given
+    if os.environ.get(DENYLIST_ENV):
+        return Path(os.environ[DENYLIST_ENV])
+    r = subprocess.run(["git", "-C", str(root), "config", "--get", DENYLIST_GIT_CONFIG], capture_output=True, text=True,
+                       encoding="utf-8")
+    return Path(r.stdout.strip()).expanduser() if r.returncode == 0 and r.stdout.strip() else None
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--denylist", type=Path, default=os.environ.get(DENYLIST_ENV) or None)
+    ap.add_argument("--denylist", type=Path, default=None)
+    ap.add_argument("--require-private", action="store_true",
+                    help="fail without the private list (the commit hooks: names a generic rule cannot hold)")
     ap.add_argument("--message", type=Path, help="check this commit message file instead of the tree")
     a = ap.parse_args()
+    root = Path(__file__).resolve().parents[1]
+    a.denylist = private_list(a.denylist, root)
+    if a.require_private and not (a.denylist and a.denylist.is_file()):
+        print(f"public_text: the private list is needed here (private names, folders and hosts are only in it): "
+              f"git config {DENYLIST_GIT_CONFIG} <path>, or set {DENYLIST_ENV}; the list is kept outside the repository",
+              file=sys.stderr)
+        return 2
     if a.message:
         found = check_text("commit message", a.message.read_text(encoding="utf-8"), load_private(a.denylist))
     else:
-        found = problems(Path(__file__).resolve().parents[1], a.denylist)
+        found = problems(root, a.denylist)
     for line in found:
         print(line)
     return 1 if found else 0
