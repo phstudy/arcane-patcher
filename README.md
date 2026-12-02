@@ -5,6 +5,8 @@ APK and of the game's content set into one of two apps that work with the compan
 Each is one APK with everything in it (about 1.9 GB): install it and play, nothing to import or download on the
 phone.
 
+Questions and help: [the community Discord](https://discord.gg/KCTzcPcZcz).
+
 There are two **standard** builds, offline and multi. They take only your game APK and your content set; everything
 else is fixed, so everyone with the same game APK and content set gets the same APK, byte for byte, and its sha256 is
 published with each release (`arcane-patcher verify` checks a build, see Checking a build). Anything else is an

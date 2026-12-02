@@ -49,6 +49,12 @@ RULES: list[Rule] = [
     Rule("home folder", re.compile(r"(?<![\w.])/(Users|home)/[a-z]", _W)),
 ]
 
+# The project's community invite (README, the release page, the issue forms; arcane-server and arcane-web pin the
+# same one). A line that carries it may name the community chat; any other invite or mention is still a private
+# source (where findings came from, not where players talk).
+COMMUNITY_URL = "https://discord.gg/KCTzcPcZcz"
+OTHER_INVITE = re.compile(r"discord(app)?\.(gg|com)", _W)  # an invite or link other than COMMUNITY_URL
+
 SELF = {"tools/public_text.py", "tests/test_public_text.py"}
 BINARY_SUFFIXES = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".ico", ".zip", ".gz", ".so", ".jar", ".apk", ".bin", ".ttf"}
 
@@ -86,8 +92,11 @@ def load_private(path: Path | None) -> Private:
 def check_text(rel: str, text: str, private: Private, client_keys: bool = False) -> list[str]:
     out = []
     for n, line in enumerate(text.splitlines(), 1):
+        seen = line
+        if COMMUNITY_URL in line and not OTHER_INVITE.search(rest := line.replace(COMMUNITY_URL, "")):
+            seen = re.sub("discord", "", rest, flags=_W)  # the invite's own line may name the community chat
         for rule in (*RULES, *private.rules):
-            if not (client_keys and rule.key_ok) and rule.pattern.search(line):
+            if not (client_keys and rule.key_ok) and rule.pattern.search(seen):
                 out.append(f"{rel}:{n}: {rule.reason}")
         if private.words is not None and private.words.search(line):
             out.append(f"{rel}:{n}: private name")

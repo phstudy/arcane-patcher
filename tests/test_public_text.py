@@ -87,3 +87,15 @@ def test_community_guideline_is_not_a_private_source():
     private = public_text.load_private(None)
     assert public_text.check_text("x", "community guideline resources\n", private) == []
     assert public_text.check_text("x", "the community " + "guides say\n", private)
+
+
+def test_only_the_community_invite_passes_the_public_text_check():
+    """The invite's own line passes; another invite, or a mention without the invite, is still a private source."""
+    url = public_text.COMMUNITY_URL
+    check = lambda line: public_text.check_text("x.md", line, public_text.Private())  # noqa: E731
+    assert check(f"Ask on [the community chat]({url}) first.") == []
+    assert check(f"Ask on [Discord]({url}) first.") == []
+    assert check("Ask on https://discord.gg/SomethingElse first.") == ["x.md:1: private source"]
+    assert check("found on Discord") == ["x.md:1: private source"]
+    assert check(f"{url} and https://discord.gg/SomethingElse") == ["x.md:1: private source"]
+    assert check(f"Discord: {url}, see youtube") == ["x.md:1: private source"]  # other private words still count

@@ -62,6 +62,7 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/')
         with:
           draft: true
+          body_path: .github/release-notes.md
           files: dist/arcane-patch-*.zip
 
   build:
