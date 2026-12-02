@@ -115,8 +115,7 @@ jobs:
           security list-keychains -d user -s "$kc" $(security list-keychains -d user | tr -d '"')
           rm "$RUNNER_TEMP/sign.p12"
           found=$(security find-identity -v -p codesigning "$kc")
-          id=$(awk -F'"' '/Developer ID Application:/ && !done {print $4; done=1}' <<< "$found")
-          [ -n "$id" ] || { echo "no Developer ID Application identity in MACOS_SIGN_P12" >&2; exit 1; }
+          id=$(python packaging/developer_id.py <<< "$found")  # exits 1, saying why, without one
           echo "ARCANE_CODESIGN_IDENTITY=$id" >> "$GITHUB_ENV"
       - name: PyInstaller
         shell: bash
