@@ -54,6 +54,9 @@ def test_doctor_lists_missing_pieces_with_hints(tmp_path, no_default_patch_file)
     text = doctor.report(found)
     assert "[missing] patch file" in text and "-> download the current arcane-patch" in text
     assert {c.name for c in doctor.blocking(found)} == {"patch file", "APK", "keystore"}
+    # without a keystore: the community key, nothing to make
+    by = {c.name: c for c in doctor.checks("multi", env={})}
+    assert by["signing"].ok and "community key" in by["signing"].detail and "keystore" not in by
 
 
 def test_doctor_patch_file_trust(tmp_path, monkeypatch):
@@ -111,8 +114,8 @@ def test_build_stops_on_missing_pieces_before_building(tmp_path, monkeypatch, ca
 
     monkeypatch.setattr(patch, "patch", no_build)
     with pytest.raises(SystemExit, match="cannot build"):
-        cli.main(["build", "multi", "--apk", str(tmp_path / "game.apk"), "--out", str(tmp_path / "o.apk"), "--content", str(tmp_path / "c.zip"),
-                  "--keystore", str(tmp_path / "k.keystore")])
+        cli.main(["build", "multi", "--apk", str(tmp_path / "game.apk"), "--out", str(tmp_path / "o.apk"),
+                  "--content", str(tmp_path / "c.zip")])
     assert "-> " in capsys.readouterr().out  # the hints are printed
 
 
@@ -128,25 +131,31 @@ def test_no_arguments_opens_the_window(monkeypatch):
 
 
 def test_window_only_fills_in_command_line_options():
-    f = gui.Form(variant="offline", apk="/x/game.apkm", content="/x/c.zip", keystore="/x/k.keystore", ks_alias="me",
-                 password="secret",
-                 label="Mine", emulator_zip="/x/server.zip", patch_file="/x/arcane-patch-1.0.0.zip",
-                 allow_unofficial=True)
-    f.flags["ad_rewards"] = False
+    from arcane_patcher import products
+
+    std = gui.Form(variant="offline", values={"apk": "/x/game.apkm", "content": "/x/c.zip"})
+    args = gui.build_command(std)[len(gui.program()):]
+    path = lambda args, flag: Path(args[args.index(flag) + 1])  # noqa: E731  (the platform's separators)
+    assert args[:2] == ["build", "offline"] and path(args, "--out") == Path("/x/game-offline")
+    assert path(args, "--apk") == Path("/x/game.apkm") and path(args, "--content") == Path("/x/c.zip")
+    assert not {f.flag for f in products.ADVANCED_ONLY} & set(args)  # a standard build: nothing else
+    f = gui.Form(tier=products.ADVANCED, variant="offline",
+                 values={"apk": "/x/game.apkm", "content": "/x/c.zip", "keystore": "/x/k.keystore", "ks_alias": "me",
+                         "password": "secret", "label": "Mine", "emulator_zip": "/x/server.zip",
+                         "patch": "/x/arcane-patch-1.0.0.zip", "allow_unofficial": True, "ad_rewards": False})
     cmd = gui.build_command(f)
     assert cmd[:len(gui.program())] == gui.program()
     args = cmd[len(gui.program()):]
-    assert args[:2] == ["build", "offline"]
-    path = lambda flag: Path(args[args.index(flag) + 1])  # noqa: E731  (the platform's separators)
-    assert path("--apk") == Path("/x/game.apkm") and path("--out") == Path("/x/game-offline")
-    assert path("--patch") == Path("/x/arcane-patch-1.0.0.zip") and "--allow-unofficial" in args
-    assert "--patch" not in gui.build_command(gui.Form(apk="/x/a.apk"))  # empty: the command line's default
+    assert args[:3] == ["build", "advanced", "offline"]
+    assert path(args, "--patch") == Path("/x/arcane-patch-1.0.0.zip") and "--allow-unofficial" in args
+    assert "--patch" not in gui.build_command(gui.Form(tier=products.ADVANCED, values={"apk": "/x/a.apk"}))
     assert "--no-ad-rewards" in args and "--guest-login" in args and args[args.index("--label") + 1] == "Mine"
     assert "secret" not in cmd  # the password goes through the environment only
     assert gui.child_env(f)["ARCANE_KS_PASS"] == "secret"
     # every option the window passes is one the command line knows
-    cli.parser().parse_args(args)
-    cli.parser().parse_args(gui.doctor_command(f)[len(gui.program()):])
+    for form in (std, f):
+        cli.parser().parse_args(gui.build_command(form)[len(gui.program()):])
+        cli.parser().parse_args(gui.doctor_command(form)[len(gui.program()):])
     cli.parser().parse_args(gui.keystore_command("/x/new.keystore", "me")[len(gui.program()):])
     assert Path(gui.default_out("/x/game.apk", "multi")) == Path("/x/game-multiplayer.apk")
 
@@ -173,16 +182,15 @@ def test_real_v29_doctor_rules_apply(patch_file, monkeypatch):
         assert by["rules"].ok and "rule sets apply" in by["rules"].detail, by["rules"].detail
 
 
-def test_doctor_for_a_build_without_apk_or_keystore_is_not_ready(monkeypatch, patch_file):
-    """The window's Check requirements before an APK and a keystore are chosen: both missing, with how to get them
-    (it said "ready to build", and Build then refused)."""
+def test_doctor_for_a_build_without_an_apk_is_not_ready(monkeypatch, patch_file):
+    """The window's Check requirements before an APK and a content set are chosen: both missing, with how to get
+    them (it said "ready to build", and Build then refused)."""
     monkeypatch.setattr(doctor, "_patch_file", lambda p, allow: ([], patch_file))
     by = {c.name: c for c in doctor.checks("multi", env={})}
     assert not by["APK"].ok and "v29.0 client" in by["APK"].hint
-    assert not by["keystore"].ok and "keystore new" in by["keystore"].hint
     assert not by["content set"].ok and "--content" in by["content set"].detail
-    assert {c.name for c in doctor.blocking(list(by.values()))} >= {"APK", "keystore", "content set"}
-    assert {"APK", "keystore"}.isdisjoint(c.name for c in doctor.checks(env={}))  # no variant: what is there
+    assert {c.name for c in doctor.blocking(list(by.values()))} >= {"APK", "content set"}
+    assert {"APK", "signing"}.isdisjoint(c.name for c in doctor.checks(env={}))  # no variant: what is there
 
 
 def test_keystore_hints_fit_the_problem(tmp_path):
@@ -198,3 +206,33 @@ def test_keystore_hints_fit_the_problem(tmp_path):
     assert hint("arcane", {}).startswith("set ARCANE_KS_PASS")
     assert "keystore new" in doctor._keystore(tmp_path / "none.keystore", "arcane", {}).hint
     assert doctor._keystore(ks, "arcane", {"ARCANE_KS_PASS": "right-password"}).ok
+
+
+def test_doctor_follows_the_product_list(monkeypatch, patch_file):
+    """Each field a product requires (products.py) has a check that blocks when it is missing; a standard build has no
+    keystore check (the community key) and needs the official patch file."""
+    from arcane_patcher import products
+
+    monkeypatch.setattr(doctor, "_patch_file", lambda p, allow: ([], patch_file))
+    for tier in (products.STANDARD, products.ADVANCED):
+        for variant in products.VARIANTS:
+            blocking = {c.name for c in doctor.blocking(doctor.checks(variant, env={}, standard=tier == "standard"))}
+            for f in products.fields(tier, variant):
+                if tier in f.required:
+                    assert doctor.FIELD_CHECKS[f.key] in blocking, (tier, variant, f.key)
+            assert "keystore" not in blocking
+    by = {c.name: c for c in doctor.checks("offline", env={}, standard=True)}
+    assert by["signing"].ok and "community key" in by["signing"].detail
+
+
+def test_build_shows_the_notes_before_building(tmp_path, monkeypatch, capsys):
+    """A non-blocking note (the phone's app signed with another key) is printed by `build` too, before it builds."""
+    from arcane_patcher import patch
+
+    note = doctor.Check("installed app", False, "phone1: app signed with another key", "export, uninstall",
+                        blocking=False)
+    monkeypatch.setattr(cli, "_doctor", lambda a: [note])
+    monkeypatch.setattr(patch, "patch", lambda *a, **k: print("building"))
+    cli.main(["build", "multi", "--apk", "a.apk", "--content", "c.zip"])
+    out = capsys.readouterr().out
+    assert out.index("signed with another key") < out.index("building") and "-> export, uninstall" in out

@@ -2,7 +2,9 @@
 
     python -m arcane_patcher.release --version 1.0.0 [--out dist] [--server-zip ZIP | --pinned-server] [--key PEM]
 
-It packs patchdata/ (rules written by rulesgen.py, manifest fragments, variants, the offline runtime's pins), the kit
+It packs patchdata/ (rules written by rulesgen.py, manifest fragments, variants, the offline runtime's pins, the
+content release's name), the content pins taken from the server release (its content/clients/<release>.json: the
+sha256 of the bundle list, gamedata and localization the build checks a content set with; kept nowhere else), the kit
 (kit.py; refused unless it was built from the current sources), and the server release the offline variant embeds:
 --server-zip, or with --pinned-server the release pinned in emulator.lock (downloaded, sha256-checked). It signs the
 result with the Ed25519 key in the PEM file --key or in the environment variable ARCANE_PATCH_SIGNING_KEY (the PEM
@@ -92,9 +94,16 @@ def contents(server_zip: Path | None = None, pinned_server: bool = False, data: 
     server = _server(server_zip, pinned_server)
     if server:
         files[server[0]] = server[1]
+    client = json.loads((data / "content.json").read_text(encoding="utf-8"))["client"]
+    content = {"client": client}
+    if server:
+        content = patchfile.server_content_pins(server[1], client)
+        if content is None:
+            raise ReleaseError(f"{server[0]}: no content/clients/{client}.json (the content pins come from the server "
+                               "release)")
     info = {"format": patchfile.FORMAT, "min_patcher": __version__, "builds": builds, "variants": variants,
             "runtime": json.loads((data / "runtime.json").read_text(encoding="utf-8")),
-            "content": json.loads((data / "content.json").read_text(encoding="utf-8")), "server": server[0] if server else None}
+            "content": content, "server": server[0] if server else None}
     return info, files
 
 
@@ -146,6 +155,9 @@ def main(argv: list[str] | None = None) -> int:
         if not pem:
             raise ReleaseError(f"no signing key: give --key PEM, set {KEY_ENV}, or --unsigned")
         signing_key = load_key(pem)
+    if a.server_zip is None and not a.pinned_server:
+        raise ReleaseError("give --server-zip ZIP or --pinned-server: a patch file carries its server release, and the "
+                           "content pins come from it")
     info, files = contents(a.server_zip, a.pinned_server)
     out = write(a.out / f"arcane-patch-{a.version}.zip", a.version, info, files, signing_key, KEY_ID)
     print(f"wrote {out} ({out.stat().st_size >> 10} KB, {'signed' if signing_key else 'unsigned'})")

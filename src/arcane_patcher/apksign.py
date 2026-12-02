@@ -8,6 +8,10 @@
 
 Signing is deterministic: the same APK and key give the same bytes (RSA PKCS#1 v1.5, RFC 6979 ECDSA, fixed entry
 times for the files it adds).
+
+ZipWriter writes the zips a build makes (the APK, the offline payload): entries copied raw (their compressed bytes
+unchanged) or added with a fixed time, compressed with `deflate_raw`, never with the platform's zlib, so the same
+inputs give the same bytes on every platform.
 """
 
 from __future__ import annotations
@@ -24,6 +28,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import BinaryIO
 
+import deflate
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec, padding, rsa
@@ -126,7 +131,7 @@ def _classic_central(name: str, rec: tuple, raw: bytes, nlen: int, xlen: int) ->
     return head + raw[_CENTRAL.size:_CENTRAL.size + nlen] + kept + comment, csize, local_offset
 
 
-def _read_entries(f: BinaryIO) -> tuple[list[_Entry], bytes]:
+def read_entries(f: BinaryIO) -> tuple[list[_Entry], bytes]:
     """The zip's entries in file order and its archive comment. A zip64 archive (Python's zipfile writes one past
     2 GiB) is read too; its entries come back with 32-bit records, so the copy written from them is a classic zip."""
     f.seek(0, os.SEEK_END)
@@ -201,7 +206,28 @@ def _padded_extra(extra: bytes, data_start_without_extra: int, align: int) -> by
     return kept + struct.pack("<HHH", _ALIGNMENT_EXTRA_ID, 2 + pad, align) + bytes(pad)
 
 
-class _ZipWriter:
+DEFLATE_LEVEL = 6
+
+
+def deflate_raw(data: bytes) -> bytes:
+    """Raw deflate with libdeflate (the `deflate` package, an exact pin): the same bytes on every platform, where the
+    platform's zlib differs (zlib-ng in Python 3.14 on Windows, other zlib versions elsewhere)."""
+    return deflate.deflate_compress(data, DEFLATE_LEVEL)
+
+
+def write_zip(files: list[tuple[str, bytes]], stored: bool = False) -> bytes:
+    """A zip of `files` (name, bytes) in this order, written by ZipWriter (fixed times, deflate_raw)."""
+    import io
+
+    buf = io.BytesIO()
+    w = ZipWriter(buf)
+    for name, data in files:
+        w.add(name, data, stored)
+    w.finish()
+    return buf.getvalue()
+
+
+class ZipWriter:
     """Writes entries (copied raw or new) with aligned data; keeps the central directory in memory."""
 
     def __init__(self, out: BinaryIO):
@@ -230,17 +256,47 @@ class _ZipWriter:
         self.out.write(_LOCAL.pack(*rec[:10], len(extra)) + name + extra + data)
         self.central.append(e.central[:42] + struct.pack("<I", offset) + e.central[46:])
 
-    def add(self, name: str, data: bytes) -> None:
-        """A new deflated entry with a fixed time."""
-        co = zlib.compressobj(9, zlib.DEFLATED, -15)
-        packed = co.compress(data) + co.flush()
+    def add(self, name: str, data: bytes, stored: bool = False) -> None:
+        """A new entry with a fixed time: deflated (deflate_raw), or `stored` (its data aligned like zipalign)."""
+        method = 0 if stored else 8
+        packed = data if stored else deflate_raw(data)
+        self._header(name, method, zlib.crc32(data), len(packed), len(data))
+        self.out.write(packed)
+
+    def add_stream(self, name: str, size: int, src: BinaryIO) -> None:
+        """A new stored entry of `size` bytes read from `src` in blocks (a file too large to hold in memory); its CRC
+        is written into the header afterwards."""
+        crc_at = self._header(name, 0, 0, size, size)
+        crc, left = 0, size
+        while left:
+            block = src.read(min(left, 1 << 20))
+            if not block:
+                raise ApkSignError(f"{name}: shorter than its {size} bytes")
+            crc = zlib.crc32(block, crc)
+            self.out.write(block)
+            left -= len(block)
+        end = self.out.tell()
+        self.out.seek(crc_at)
+        self.out.write(struct.pack("<I", crc))
+        self.out.seek(end)
+        self.central[-1] = self.central[-1][:16] + struct.pack("<I", crc) + self.central[-1][20:]
+
+    def _header(self, name: str, method: int, crc: int, csize: int, usize: int) -> int:
+        """Write a new entry's local header (padded for its alignment) and keep its central record; returns the
+        position of the header's CRC field."""
         raw_name = name.encode()
-        crc = zlib.crc32(data)
         offset = self.out.tell()
-        self.out.write(_LOCAL.pack(_LOCAL_SIG, 20, 0x800, 8, _FIXED_DOS_TIME, _FIXED_DOS_DATE, crc, len(packed),
-                                   len(data), len(raw_name), 0) + raw_name + packed)
-        self.central.append(_CENTRAL.pack(_CENTRAL_SIG, 20, 20, 0x800, 8, _FIXED_DOS_TIME, _FIXED_DOS_DATE, crc,
-                                          len(packed), len(data), len(raw_name), 0, 0, 0, 0, 0, offset) + raw_name)
+        extra = _padded_extra(b"", offset + _LOCAL.size + len(raw_name), _alignment(name, method))
+        self.out.write(_LOCAL.pack(_LOCAL_SIG, 20, 0x800, method, _FIXED_DOS_TIME, _FIXED_DOS_DATE, crc, csize, usize,
+                                   len(raw_name), len(extra)) + raw_name + extra)
+        self.central.append(_CENTRAL.pack(_CENTRAL_SIG, 20, 20, 0x800, method, _FIXED_DOS_TIME, _FIXED_DOS_DATE, crc,
+                                          csize, usize, len(raw_name), 0, 0, 0, 0, 0, offset) + raw_name)
+        return offset + 14
+
+    def finish(self, comment: bytes = b"") -> None:
+        """The central directory and its end record, right after the entries."""
+        cd, eocd = self.central_directory()
+        self.out.write(cd + _with_comment(eocd, comment))
 
     def central_directory(self) -> tuple[bytes, bytes]:
         """(central directory, end of central directory without comment) for a directory written right here."""
@@ -263,8 +319,8 @@ def zipalign(src: Path, dst: Path) -> None:
     tmp = dst.with_name(dst.name + ".aligning")
     try:
         with open(src, "rb") as f, open(tmp, "wb") as out:
-            entries, comment = _read_entries(f)
-            w = _ZipWriter(out)
+            entries, comment = read_entries(f)
+            w = ZipWriter(out)
             for e in entries:
                 w.copy(f, e)
             cd, eocd = w.central_directory()
@@ -734,8 +790,8 @@ def sign_apk(apk: Path, key: SigningKey, min_sdk: int) -> None:
     tmp = apk.with_name(apk.name + ".signing")
     try:
         with open(apk, "rb") as f, open(tmp, "w+b") as out:
-            entries, comment = _read_entries(f)
-            w = _ZipWriter(out)
+            entries, comment = read_entries(f)
+            w = ZipWriter(out)
             digests: dict[str, bytes] = {}
             for e in entries:
                 if _is_v1_signature_file(e.name) or e.name == _SOURCE_STAMP_ENTRY:
@@ -764,3 +820,125 @@ def sign_apk(apk: Path, key: SigningKey, min_sdk: int) -> None:
         os.replace(tmp, apk)
     finally:
         tmp.unlink(missing_ok=True)
+
+
+# --- reading a signature -------------------------------------------------------------------------------------------
+
+_V3_BLOCK_ID = 0xF05368C0
+
+
+class SignatureError(ApkSignError):
+    """The APK's signature is missing, damaged or does not match its contents."""
+
+
+def _lp_items(data: bytes) -> list[bytes]:
+    """The length-prefixed items of a length-prefixed sequence's contents."""
+    out, p = [], 0
+    while p < len(data):
+        if p + 4 > len(data):
+            raise SignatureError("damaged signing block")
+        (n,) = struct.unpack_from("<I", data, p)
+        if p + 4 + n > len(data):
+            raise SignatureError("damaged signing block")
+        out.append(data[p + 4:p + 4 + n])
+        p += 4 + n
+    return out
+
+
+@dataclass(frozen=True)
+class SigningBlock:
+    """Where an APK's signing block is and what its v2 / v3 signer holds."""
+
+    start: int  # offset of the block (the entries end here)
+    cd_offset: int
+    signed_data: bytes  # the first v2 signer's signed data
+    signature: tuple[int, bytes]  # (algorithm id, signature) of it
+    public_key: bytes  # SubjectPublicKeyInfo
+    certificates: tuple[bytes, ...]  # DER, signer's first
+    digests: dict[int, bytes]  # algorithm id -> content digest
+
+
+def read_signing_block(read: Callable[[int, int], bytes], size: int) -> SigningBlock:
+    """The APK Signature Scheme v2 signer of an APK of `size` bytes read through `read(offset, length)` (a file, or a
+    phone's file over adb: only the end of the file is read). SignatureError when it has none."""
+    tail_len = min(size, _EOCD.size + 0xFFFF)
+    tail = read(size - tail_len, tail_len)
+    pos = tail.rfind(b"PK\x05\x06")
+    while pos >= 0 and pos + _EOCD.size + _EOCD.unpack_from(tail, pos)[7] != len(tail):
+        pos = tail.rfind(b"PK\x05\x06", 0, pos)
+    if pos < 0:
+        raise SignatureError("not a zip file (no end of central directory)")
+    cd_offset = _EOCD.unpack_from(tail, pos)[6]
+    if cd_offset < 24:
+        raise SignatureError("not signed (no APK signing block)")
+    footer = read(cd_offset - 24, 24)
+    if footer[8:] != _BLOCK_MAGIC:
+        raise SignatureError("not signed with APK Signature Scheme v2 (no APK signing block)")
+    (block_size,) = struct.unpack_from("<Q", footer, 0)
+    start = cd_offset - block_size - 8
+    if start < 0:
+        raise SignatureError("damaged APK signing block")
+    block = read(start, block_size + 8)
+    pairs, p = {}, 8
+    while p < len(block) - 24:
+        (n,) = struct.unpack_from("<Q", block, p)
+        (pid,) = struct.unpack_from("<I", block, p + 8)
+        pairs[pid] = block[p + 12:p + 8 + n]
+        p += 8 + n
+    value = pairs.get(_V2_BLOCK_ID)
+    if value is None:
+        raise SignatureError("no APK Signature Scheme v2 signature")
+    signers = _lp_items(_lp_items(value)[0])
+    if not signers:
+        raise SignatureError("no signer in the v2 signature")
+    signed_data, signatures, public_key = _lp_items(signers[0])
+    digests_seq, certs_seq, _attrs = _lp_items(signed_data)[:3]
+    digests = {}
+    for item in _lp_items(digests_seq):
+        (alg,) = struct.unpack_from("<I", item, 0)
+        digests[alg] = _lp_items(item[4:])[0]
+    sig_item = _lp_items(signatures)[0]
+    (alg,) = struct.unpack_from("<I", sig_item, 0)
+    return SigningBlock(start, cd_offset, signed_data, (alg, _lp_items(sig_item[4:])[0]), public_key,
+                        tuple(_lp_items(certs_seq)), digests)
+
+
+def file_reader(f: BinaryIO) -> Callable[[int, int], bytes]:
+    def read(offset: int, length: int) -> bytes:
+        f.seek(offset)
+        return f.read(length)
+    return read
+
+
+def verify_v2(apk: Path) -> bytes:
+    """Check the APK's v2 signature: the signer's signature over its signed data, and the signed content digest
+    against the APK's contents (every byte but the signing block). Returns the signer's certificate (DER);
+    SignatureError when anything differs."""
+    apk = Path(apk)
+    with open(apk, "rb") as f:
+        size = f.seek(0, os.SEEK_END)
+        sb = read_signing_block(file_reader(f), size)
+        alg, sig = sb.signature
+        if alg not in (_SIG_RSA_PKCS1_SHA256, _SIG_ECDSA_SHA256) or alg not in sb.digests:
+            raise SignatureError(f"signature algorithm {alg:#x} is not one this program checks")
+        cert = x509.load_der_x509_certificate(sb.certificates[0])
+        key = cert.public_key()
+        from cryptography.exceptions import InvalidSignature
+
+        try:
+            if alg == _SIG_RSA_PKCS1_SHA256:
+                key.verify(sig, sb.signed_data, padding.PKCS1v15(), hashes.SHA256())
+            else:
+                key.verify(sig, sb.signed_data, ec.ECDSA(hashes.SHA256()))
+        except (InvalidSignature, TypeError, AttributeError):
+            raise SignatureError("the signature does not match its signer's key") from None
+        f.seek(sb.cd_offset)
+        cd_eocd = f.read(size - sb.cd_offset)
+        eocd_at = cd_eocd.rfind(b"PK\x05\x06")
+        cd, eocd = cd_eocd[:eocd_at], bytearray(cd_eocd[eocd_at:])
+        struct.pack_into("<I", eocd, 16, sb.start)  # the digest covers the directory offset as if no block were there
+        digest = _chunked_digest([lambda: _file_chunks(f, sb.start), lambda: _bytes_chunks(cd),
+                                  lambda: _bytes_chunks(bytes(eocd))])
+    if digest != sb.digests[alg]:
+        raise SignatureError("the APK's contents differ from what was signed")
+    return sb.certificates[0]

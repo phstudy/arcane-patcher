@@ -7,7 +7,14 @@
 # notices (packaging/bundle.py: the executable bit survives a browser download). On a tag the macOS executables are
 # signed with a Developer ID (secrets MACOS_SIGN_P12, base64, and MACOS_SIGN_P12_PASSWORD) and the zips notarized
 # (an App Store Connect API key: ASC_KEY_P8, ASC_KEY_ID, ASC_ISSUER_ID); the zips, their notices and the patch file
-# are attached to the release. Actions are pinned to commits.
+# are attached to a draft release, with SHA256SUMS.txt (the sha256 of each). Actions are pinned to commits.
+#
+# The standard APKs' sha256 cannot be made here (CI has no game APK or content set, and the kit built here differs
+# from one built elsewhere): before publishing the draft, the maintainer downloads its program and patch file, builds
+# `build offline` and `build multi` with the reference inputs, runs
+#   python -m arcane_patcher.published add OFFLINE.apk MULTI.apk --asset dist/arcane-standard-<version>.json
+# attaches that file to the draft, writes the two sha256 into the release notes and commits
+# src/arcane_patcher/published.json (later programs know the records); then publishes the release.
 name: release
 on:
   push:
@@ -54,6 +61,7 @@ jobs:
       - uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65  # v2.6.2
         if: startsWith(github.ref, 'refs/tags/')
         with:
+          draft: true
           files: dist/arcane-patch-*.zip
 
   build:
@@ -124,8 +132,13 @@ jobs:
           [ -d dist/arcane-patcher.app ] && exe=dist/arcane-patcher.app/Contents/MacOS/arcane-patcher
           "$exe" --help
           "$exe" notices | grep -q "Tcl"
-          # finds the patch file next to it; an unsigned one (a manual run) only with --allow-unofficial
-          if [ "$GITHUB_REF_TYPE" = tag ]; then "$exe" doctor; else "$exe" doctor --allow-unofficial; fi
+          # finds the patch file next to it (doctor without a product: the patch file's checks only); an unsigned
+          # one (a manual run) is reported as unofficial
+          if [ "$GITHUB_REF_TYPE" = tag ]; then "$exe" doctor; else out=$("$exe" doctor || true); echo "$out" | grep -q "patch file:"; fi
+          # the products' descriptions (from emulator.lock) and the community key are inside the program
+          "$exe" build multi --help | grep -q "Arcane Server"
+          out=$("$exe" doctor offline || true)
+          echo "$out" | grep -q "the community key"
       # one zip per platform: the program (its executable bit kept), the patch file next to it, the notices
       - name: Name the download
         shell: bash
@@ -162,6 +175,29 @@ jobs:
       - uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65  # v2.6.2
         if: startsWith(github.ref, 'refs/tags/')
         with:
+          draft: true
           files: |
             dist/arcane-patcher-${{ matrix.name }}.zip
             dist/THIRD_PARTY_NOTICES-${{ matrix.name }}.txt
+
+  # the sha256 of everything the release carries (the programs, their notices, the patch file), one file
+  checksums:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write  # attaches SHA256SUMS.txt to the release
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093  # v4.3.0
+        with:
+          path: artifacts/
+          merge-multiple: true
+      - run: cd artifacts && sha256sum -- * | sort -k 2 > ../SHA256SUMS.txt && cat ../SHA256SUMS.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
+        with:
+          name: sha256sums
+          path: SHA256SUMS.txt
+      - uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65  # v2.6.2
+        if: startsWith(github.ref, 'refs/tags/')
+        with:
+          draft: true
+          files: SHA256SUMS.txt

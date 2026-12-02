@@ -27,7 +27,9 @@ if not NOTICES.is_file():
 
 # the kit travels in the patch file, not in the program
 datas = collect_data_files("arcane_patcher", excludes=["**/__pycache__/**", "kit/**", "android/**"])
-datas += [(str(ROOT / "LICENSE"), "."), (str(NOTICES), ".")]
+# emulator.lock: the server release a multiplayer app is made for, named in the products' descriptions (products.py);
+# the package data carries community_key.pem (standard builds' signing key) and published.json (verify's records)
+datas += [(str(ROOT / "LICENSE"), "."), (str(NOTICES), "."), (str(ROOT / "emulator.lock"), ".")]
 # macOS: the release's patch file inside the app (ARCANE_BUNDLED_PATCH), signed with it; see patchfile.search_dirs
 if sys.platform == "darwin" and os.environ.get("ARCANE_BUNDLED_PATCH"):
     datas += [(os.environ["ARCANE_BUNDLED_PATCH"], "patch")]

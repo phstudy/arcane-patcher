@@ -44,3 +44,14 @@ def test_the_tests_report_text_files_without_an_encoding():
     encoding into a failure (on Windows that is the ANSI code page, not UTF-8)."""
     release = (WORKFLOWS / "release.yml").read_text(encoding="utf-8")
     assert 'PYTHONWARNDEFAULTENCODING: "1"' in release.split('name: "Tests', 1)[1].split("- run", 1)[0]
+
+
+def test_one_version():
+    """The program's version (arcane_patcher.__version__: what a build records, what verify compares) is the
+    package's (pyproject.toml); a release changes both."""
+    import tomllib
+
+    from arcane_patcher import __version__
+
+    project = tomllib.loads((WORKFLOWS.parents[1] / "pyproject.toml").read_text(encoding="utf-8"))["project"]
+    assert project["version"] == __version__

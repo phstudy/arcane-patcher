@@ -30,7 +30,6 @@ import hashlib
 import io
 import json
 import os
-import py_compile
 import re
 import shutil
 import subprocess
@@ -44,7 +43,7 @@ from pathlib import Path
 
 import truststore
 
-from arcane_patcher import kit, precompile
+from arcane_patcher import apksign, kit, precompile
 from arcane_patcher.patch import PatchError
 
 FROZEN = bool(getattr(sys, "frozen", False))  # running as the packaged download (PyInstaller)
@@ -258,8 +257,8 @@ def compile_tree(stage: Path, package: str, py_ver: str = PY_VER) -> None:
     if sys.version_info[:2] == tuple(int(x) for x in py_ver.split(".")):
         try:
             precompile.precompile(stage, device_root(package), dirs)
-        except py_compile.PyCompileError as e:
-            raise PatchError(f"precompiling the payload failed: {e.msg}") from None
+        except (SyntaxError, ValueError) as e:
+            raise PatchError(f"precompiling the payload failed: {e}") from None
         return
     run(host_python(py_ver), "-I", precompile.__file__, stage, device_root(package), *dirs)
 
@@ -297,12 +296,8 @@ def build_payload(prefixes: dict[str, Path], tmp: Path, package: str, server_src
     for d in SERVER_TREE:  # the server's project root: PYTHONPATH=app/src (OfflineServer)
         shutil.copytree(server_src / d, app / d)
     compile_tree(stage, package, py_ver)
-    buf = io.BytesIO()
-    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as z:
-        for f in precompile.tree_files(stage):
-            info = zipfile.ZipInfo(f.relative_to(stage).as_posix(), date_time=(2024, 2, 27, 0, 0, 0))
-            z.writestr(info, f.read_bytes(), compress_type=zipfile.ZIP_DEFLATED)
-    return buf.getvalue()
+    # apksign.write_zip: fixed times and the pinned deflate, so the payload is the same on every platform
+    return apksign.write_zip([(f.relative_to(stage).as_posix(), f.read_bytes()) for f in precompile.tree_files(stage)])
 
 
 def build_runtime(tmp: Path, package: str, server_src: Path, pf) -> tuple[dict[str, bytes], dict[str, bytes]]:

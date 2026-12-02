@@ -32,9 +32,9 @@ def test_missing_password_is_a_clear_error(tmp_path):
 
 def test_keystore_problems_stop_before_signing(keystore):
     with pytest.raises(signing.SigningError, match="wrong password"):
-        signing.KeystoreSigner(signing.key_from_env(keystore, "me", {signing.PASSWORD_ENV: "wrong-one"}))
+        signing.Signer(signing.key_from_env(keystore, "me", {signing.PASSWORD_ENV: "wrong-one"}))
     with pytest.raises(signing.SigningError, match=r"no key with alias 'you' \(its key aliases: me\)"):
-        signing.KeystoreSigner(signing.key_from_env(keystore, "you", {signing.PASSWORD_ENV: SECRET}))
+        signing.Signer(signing.key_from_env(keystore, "you", {signing.PASSWORD_ENV: SECRET}))
 
 
 @pytest.mark.parametrize("min_sdk", [21, 24])
@@ -43,7 +43,7 @@ def test_signs_with_the_users_key(tmp_path, keystore, min_sdk):
     with zipfile.ZipFile(apk, "w") as z:
         z.writestr("AndroidManifest.xml", b"m")
         z.writestr("classes.dex", b"dex\n", zipfile.ZIP_DEFLATED)
-    signer = signing.KeystoreSigner(signing.key_from_env(keystore, "me", {signing.PASSWORD_ENV: SECRET}))
+    signer = signing.Signer(signing.key_from_env(keystore, "me", {signing.PASSWORD_ENV: SECRET}))
     signer.sign(apk, min_sdk)
     assert b"APK Sig Block 42" in apk.read_bytes()
     with zipfile.ZipFile(apk) as z:
@@ -53,6 +53,6 @@ def test_signs_with_the_users_key(tmp_path, keystore, min_sdk):
 def test_sign_error_is_a_signing_error(tmp_path, keystore):
     bad = tmp_path / "bad.apk"
     bad.write_bytes(b"not a zip")
-    signer = signing.KeystoreSigner(signing.key_from_env(keystore, "me", {signing.PASSWORD_ENV: SECRET}))
+    signer = signing.Signer(signing.key_from_env(keystore, "me", {signing.PASSWORD_ENV: SECRET}))
     with pytest.raises(signing.SigningError, match="not a zip"):
         signer.sign(bad, 24)

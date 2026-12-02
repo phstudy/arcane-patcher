@@ -10,6 +10,7 @@
 package arcane.multiplayer;
 
 import arcane.content.AppContent;
+import arcane.content.DataImport;
 import arcane.content.LocalCdn;
 import arcane.netguard.NetGuard;
 
@@ -33,7 +34,7 @@ import java.util.concurrent.atomic.AtomicInteger;
  * providers are created before any activity, including when Android restores the game straight into its Unity
  * activity (skipping SetupActivity). Also holds the saved server address and knows whether the game runs in this
  * process (SetupActivity: another server needs a restart). It serves no data itself; the proxy serves the client's
- * files from the content set in the APK (AppContent).
+ * files from the content set in the APK, or the imported one (AppContent, DataImport).
  */
 public final class ProxyProvider extends ContentProvider {
     static final String TAG = "ArcaneMultiplayer";
@@ -54,7 +55,7 @@ public final class ProxyProvider extends ContentProvider {
         } catch (IOException e) {
             Log.e(TAG, "leftovers of an earlier build not removed", e);
         }
-        LoopbackProxy.setContent(new LocalCdn(AppContent.set(ctx), AppContent.bundles(ctx), AppContent.localizationSha256(ctx)));
+        if (DataImport.isImported(ctx)) useContent(ctx);
         if (ctx.getApplicationContext() instanceof Application) {
             ((Application) ctx.getApplicationContext()).registerActivityLifecycleCallbacks(new GameTracker());
         }
@@ -64,6 +65,11 @@ public final class ProxyProvider extends ContentProvider {
             Log.e(TAG, "proxy not started", e);
         }
         return true;
+    }
+
+    /** The proxy answers the client's downloads from the content set: the APK's, or the imported one. */
+    static void useContent(Context ctx) {
+        LoopbackProxy.setContent(new LocalCdn(AppContent.set(ctx), AppContent.bundles(ctx), AppContent.localizationSha256(ctx)));
     }
 
     /** True while the game's activity exists in this process (the engine is running, connected to the upstream). */

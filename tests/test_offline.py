@@ -25,6 +25,9 @@ class _NoSet:
     def close(self) -> None:
         pass
 
+    def left_out_languages(self) -> list[str]:
+        return []
+
 
 def _release_zip(path: Path, marker: str = "1") -> Path:
     with zipfile.ZipFile(path, "w") as z:
@@ -85,8 +88,7 @@ def test_offline_build_without_a_server_stops_before_building(tmp_path, monkeypa
         raise AssertionError("the build started")
 
     monkeypatch.setattr(patch, "compile_nsc", no_build)
-    monkeypatch.setattr(patch, "KeystoreSigner", lambda key: object())  # the keystore is signing's test
-    monkeypatch.setattr(patch, "key_from_env", lambda *a: None)
+    monkeypatch.setattr(patch, "Signer", lambda key: object())  # the key is signing's test
     out = tmp_path / "out" / "offline.apk"
     monkeypatch.setattr(content_set, "launcher_supports", lambda dex: True)  # the stand-in kit
     monkeypatch.setattr(content_set, "open_checked", lambda path, release: _NoSet())
@@ -94,7 +96,7 @@ def test_offline_build_without_a_server_stops_before_building(tmp_path, monkeypa
     with zipfile.ZipFile(tmp_path / "game.apk", "w") as z:  # read for its size and file count
         z.writestr("classes.dex", b"")
     with pytest.raises(SystemExit, match="holds no server release"):
-        patch.patch(tmp_path / "game.apk", out, "offline", tmp_path / "k", None, env={}, patch_file=patch_file,
+        patch.patch(tmp_path / "game.apk", out, "offline", None, None, env={}, patch_file=patch_file,
                     content=tmp_path / "c.zip",
                     skip_consent=False, guest_login=False, ad_rewards=False, skip_rate_prompt=False,
                     store_timers=False, redeem_code=False)

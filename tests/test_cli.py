@@ -1,65 +1,109 @@
-"""The arcane-patcher command line: arguments reach patch(); a patch file without a server is reported clearly."""
+"""The arcane-patcher command line: the standard products take only the game APK and the content set and refuse any
+other option with a pointer to the advanced command; the advanced command's options reach patch(); a patch file
+without a server is reported clearly. The parsers are made from products.py."""
 
+import inspect
 import sys
 from pathlib import Path
 
 import pytest
 
-from arcane_patcher import cli, patch
+from arcane_patcher import cli, patch, products
+
+STD = ["--apk", "in.apk", "--content", "c.zip"]
 
 
-def test_build_passes_arguments(tmp_path, monkeypatch):
+def _build(monkeypatch, argv):
     seen = {}
     monkeypatch.setattr(patch, "patch", lambda *a, **k: seen.update(args=a, kw=k))
     monkeypatch.setattr(cli, "_doctor", lambda a: [])  # the requirements are doctor's tests
-    assert cli.main(["build", "multi", "--apk", "in.apk", "--out", "o.apk", "--keystore", "k", "--content", "c.zip", "--label", "Mine",
-                     "--no-ad-rewards", "--version-code", "2026112001"]) == 0
-    assert seen["args"] == (Path("in.apk"), Path("o.apk"), "multi", Path("k"), "Mine")
-    assert seen["kw"]["ad_rewards"] is False and seen["kw"]["guest_login"] is True
-    assert seen["kw"]["version_code"] == 2026112001 and seen["kw"]["ks_alias"] == "androiddebugkey"
+    assert cli.main(argv) == 0
+    return seen
+
+
+@pytest.mark.parametrize("variant", ["offline", "multi"])
+def test_a_standard_build_takes_the_apk_and_the_content_set_only(monkeypatch, variant):
+    seen = _build(monkeypatch, ["build", variant, *STD])
+    out = Path("in-multiplayer.apk" if variant == "multi" else "in-offline.apk")
+    assert seen["args"] == (Path("in.apk"), out, variant)
+    kw = seen["kw"]
+    assert kw["standard"] is True and kw["keystore"] is None and kw["patch_file"] is None
+    assert products.changed_options(**kw) == []  # every value the standard one
+    assert _build(monkeypatch, ["build", variant, *STD, "--out", "o.apk"])["args"][1] == Path("o.apk")
+
+
+@pytest.mark.parametrize("option", [f for f in products.ADVANCED_ONLY if f.kind != "secret"], ids=lambda f: f.key)
+def test_a_standard_build_refuses_every_advanced_option(monkeypatch, capsys, option):
+    """Each option only the advanced build takes (from the one list) is refused by both standard commands, and the
+    message names the advanced command."""
+    forms = [[option.flag]] if option.kind in ("flag",) else [[option.flag, "x"]]
+    if option.kind == "switch":
+        forms = [["--no-" + option.flag[2:]], [option.flag]]
+    for variant in ("offline", "multi"):
+        if variant not in option.variants:
+            continue
+        for form in forms:
+            with pytest.raises(SystemExit) as e:
+                cli.main(["build", variant, *STD, *form])
+            assert e.value.code == 2
+            err = capsys.readouterr().err
+            assert "is an advanced option" in err and f"arcane-patcher build advanced {variant}" in err, form
+
+
+def test_advanced_options_reach_the_build(monkeypatch):
+    seen = _build(monkeypatch, ["build", "advanced", "multi", *STD, "--out", "o.apk", "--keystore", "k", "--label",
+                                "Mine", "--no-ad-rewards", "--version-code", "2026112001", "--patch", "p.zip",
+                                "--allow-unofficial"])
+    kw = seen["kw"]
+    assert seen["args"] == (Path("in.apk"), Path("o.apk"), "multi")
+    assert kw["standard"] is False and kw["keystore"] == Path("k") and kw["label"] == "Mine"
+    assert kw["ad_rewards"] is False and kw["guest_login"] is True
+    assert kw["version_code"] == 2026112001 and kw["ks_alias"] == "androiddebugkey"
+    assert kw["patch_file"] == Path("p.zip") and kw["allow_unofficial"] is True
+    assert set(products.changed_options(**kw)) == {"--keystore", "--label", "--no-ad-rewards", "--version-code",
+                                                   "--patch", "--allow-unofficial"}
+    imp = _build(monkeypatch, ["build", "advanced", "offline", "--apk", "a.apk", "--import-on-phone"])["kw"]
+    assert imp["import_on_phone"] is True and imp["content"] is None and imp["keystore"] is None
     with pytest.raises(SystemExit):
-        cli.main(["build", "offline", "--apk", "a", "--out", "o", "--keystore", "k", "--content", "c.zip", "--emulator-zip", "z",
-                  "--server-dir", "d"])
+        cli.main(["build", "advanced", "offline", *STD, "--emulator-zip", "z", "--server-dir", "d"])
 
 
-def test_every_build_option_reaches_the_build_and_the_window():
-    """Each on / off option of the command line names a rules set (patch.OPTION_SETS), is a keyword of patch() and
-    doctor's plan, and is a check box of the window; each --no-X turns exactly its own option off."""
-    import inspect
-
+def test_every_field_of_the_list_reaches_the_build_and_the_window():
+    """The one list's fields are patch()'s keywords (or how they reach it), the client changes are the rules' option
+    sets, and the window shows each field of each product."""
     from arcane_patcher import gui
 
-    names = [flag.replace("-", "_") for flag, _ in cli.FLAGS]
-    assert set(names) == set(patch.OPTION_SETS) == {k for k, _, _ in gui.FLAGS}
-    assert [f"--{flag}" for flag, _ in cli.FLAGS] == [f for _, f, _ in gui.FLAGS]
-    assert set(names) <= set(inspect.signature(patch.patch).parameters)
-    assert set(names) == set(inspect.signature(patch.options_plan).parameters) - {"spec"}
-    for flag, _ in cli.FLAGS:
-        seen = {}
-        with pytest.MonkeyPatch.context() as m:
-            m.setattr(patch, "patch", lambda *a, **k: seen.update(kw=k))
-            m.setattr(cli, "_doctor", lambda a: [])
-            cli.main(["build", "multi", "--apk", "a", "--out", "o", "--keystore", "k", "--content", "c.zip", f"--no-{flag}"])
-        assert {n: seen["kw"][n] for n in names} == {n: n != flag.replace("-", "_") for n in names}, flag
+    params = set(inspect.signature(patch.patch).parameters)
+    renamed = {"patch": "patch_file", "password": None, "out": None, "apk": None}
+    for f in products.FIELDS:
+        name = renamed.get(f.key, f.key)
+        assert name is None or name in params, f.key
+    assert {k for k, _ in products.CLIENT_CHANGES} == set(patch.OPTION_SETS)
+    assert {k for k, _ in products.CLIENT_CHANGES} == set(inspect.signature(patch.options_plan).parameters) - {"spec"}
+    for tier in (products.STANDARD, products.ADVANCED):
+        for variant in products.VARIANTS:
+            assert [f.key for f in gui.visible_fields(tier, variant)] == [f.key for f in products.fields(tier, variant)]
 
 
-def test_only_two_variants_and_no_server_option():
-    for argv in (["build", "single", "--apk", "a", "--out", "o", "--keystore", "k", "--content", "c.zip"],
-                 ["build", "multi", "--apk", "a", "--out", "o", "--keystore", "k", "--content", "c.zip", "--server", "http://x"]):
+def test_help_carries_the_descriptions(capsys):
+    for argv in (["build", "--help"], ["build", "offline", "--help"], ["build", "multi", "--help"]):
+        with pytest.raises(SystemExit):
+            cli.main(argv)
+        out = capsys.readouterr().out
+        assert "Size:" in out or "about 1.9 GB" in out
+    with pytest.raises(SystemExit):
+        cli.main(["build", "multi", "--help"])
+    out = capsys.readouterr().out
+    version, page = products.server_release()
+    assert f"Arcane Server {version}" in out and page in out.replace("\n", "")
+    assert "--keystore" not in out  # advanced options are not shown on a standard command
+
+
+def test_only_two_products_and_no_server_option():
+    for argv in (["build", "single", *STD], ["build", "multi", *STD, "--server", "http://x"]):
         with pytest.raises(SystemExit) as e:
             cli.main(argv)
         assert e.value.code == 2  # argparse usage error
-
-
-def test_patch_file_options_reach_the_build(tmp_path, monkeypatch):
-    seen = {}
-    monkeypatch.setattr(patch, "patch", lambda *a, **k: seen.update(kw=k))
-    monkeypatch.setattr(cli, "_doctor", lambda a: [])
-    cli.main(["build", "multi", "--apk", "a", "--out", "o", "--keystore", "k", "--content", "c.zip", "--patch", "p.zip",
-              "--allow-unofficial"])
-    assert seen["kw"]["patch_file"] == Path("p.zip") and seen["kw"]["allow_unofficial"] is True
-    cli.main(["build", "multi", "--apk", "a", "--out", "o", "--keystore", "k", "--content", "c.zip"])
-    assert seen["kw"]["patch_file"] is None and seen["kw"]["allow_unofficial"] is False
 
 
 def test_offline_without_a_server(tmp_path, monkeypatch, capsys):
@@ -68,12 +112,10 @@ def test_offline_without_a_server(tmp_path, monkeypatch, capsys):
     from conftest import make_patch_file
 
     pf = make_patch_file(tmp_path / "pf", sign=False)
-    keystore = tmp_path / "k.keystore"
-    keystore.write_bytes(b"x")
     out = tmp_path / "out" / "offline.apk"
     with pytest.raises(SystemExit, match="cannot build"):
-        cli.main(["build", "offline", "--apk", str(tmp_path / "a.apk"), "--out", str(out), "--keystore", str(keystore), "--content", str(tmp_path / "c.zip"),
-                  "--patch", str(pf), "--allow-unofficial"])
+        cli.main(["build", "advanced", "offline", "--apk", str(tmp_path / "a.apk"), "--out", str(out), "--content",
+                  str(tmp_path / "c.zip"), "--patch", str(pf), "--allow-unofficial"])
     printed = capsys.readouterr().out
     assert "holds no server release" in printed and "--emulator-zip PATH" in printed
     assert not out.parent.exists()

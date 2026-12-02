@@ -10,6 +10,7 @@
 package arcane.offline;
 
 import arcane.content.AppContent;
+import arcane.content.DataImport;
 import android.content.Context;
 import android.content.res.AssetManager;
 import android.os.Build;
@@ -44,6 +45,8 @@ import java.util.Map;
  *   (external files dir)/logs/server.log
  *   arcane_offline/data/      the server's notes on the content set it reads from the installed APK (AppContent,
  *                             ARCANE_CONTENT_ZIP): a few unpacked files, its CRC cache and validated stamp
+ *   (external files dir)/arcane_data/   a build that imports the content set (not AppContent.isBundled): the
+ *                             imported game data the server reads (ARCANE_DATA_DIR), see DataImport
  *
  * Android kills the app's whole process group when the game process dies, so the server lives exactly as long
  * as the game. A watcher thread restarts the server if it exits while the game is running.
@@ -218,11 +221,15 @@ public final class OfflineServer {
         }
     }
 
-    /** Start the server (idempotent). */
+    /** Start the server (idempotent). Does nothing until the game data is there (imported, or in the APK). */
     public static synchronized void start(Context context) {
         final Context ctx = context.getApplicationContext();
         port(ctx);
         if (watcher != null && watcher.isAlive()) return;
+        if (!DataImport.isImported(ctx)) {
+            setStatus("Game data not imported");
+            return;
+        }
         watcher = new Thread(() -> watch(ctx), "arcane-offline-server");
         watcher.setDaemon(true);
         watcher.start();
@@ -367,11 +374,15 @@ public final class OfflineServer {
         env.put("PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION", "upb");
         env.put("ARCANE_HOST", "127.0.0.1");
         env.put("ARCANE_PORT", String.valueOf(port(ctx)));
-        // the content set inside the installed APK (AppContent), read in place
-        env.put("ARCANE_CONTENT_ZIP", ctx.getApplicationInfo().sourceDir);
-        env.put("ARCANE_CONTENT_ZIP_ROOT", BUNDLED_ROOT);
-        env.put(CONTENT_ZIP_BUNDLES_ENV, BUNDLED_BUNDLES);
-        env.put("ARCANE_DATA_DIR", new File(baseDir(ctx), "data").getPath());
+        if (AppContent.isBundled(ctx)) {
+            // the content set inside the installed APK (AppContent), read in place
+            env.put("ARCANE_CONTENT_ZIP", ctx.getApplicationInfo().sourceDir);
+            env.put("ARCANE_CONTENT_ZIP_ROOT", BUNDLED_ROOT);
+            env.put(CONTENT_ZIP_BUNDLES_ENV, BUNDLED_BUNDLES);
+            env.put("ARCANE_DATA_DIR", new File(ctx.getFilesDir(), arcane.content.Leftovers.BUNDLED_SERVER_DATA).getPath());
+        } else {
+            env.put("ARCANE_DATA_DIR", DataImport.dataDir(ctx).getPath());  // the imported content set
+        }
         env.put("ARCANE_CLIENT", AppContent.client(ctx));
         env.put("ARCANE_DB", new File(baseDir(ctx), "arcane.sqlite3").getPath());
         runningSpeed = speed(ctx);

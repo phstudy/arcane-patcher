@@ -75,13 +75,13 @@ def _python(pf) -> Check:
     return Check(f"Python {ver}", True, path)
 
 
-def _server(pf, emulator_zip: Path | None, server_dir: Path | None) -> Check:
+def _server(pf, emulator_zip: Path | None, server_dir: Path | None, bundled: bool = True) -> Check:
     import io
 
     from arcane_patcher import content_set
 
     def supported(check: Check, ok: bool) -> Check:
-        if not check.ok or ok:
+        if not check.ok or ok or not bundled:
             return check
         return Check("server", False, f"{check.detail}: it cannot read the content set from the APK",
                      "use a newer server release (one that reads ARCANE_CONTENT_ZIP_BUNDLES)")
@@ -122,11 +122,21 @@ CONTENT_HINT = ("give your content set (your content zip, or a folder holding co
                 "the game finds it there")
 
 
-def _content(pf, kind: str, content: Path | None) -> list[Check]:
-    """The content set the APK carries: given, the release this patch file serves, and a launcher that reads it."""
+def _content(pf, kind: str, content: Path | None, import_on_phone: bool = False) -> list[Check]:
+    """The content set the APK carries: given, the release this patch file serves, and a launcher that reads it; or,
+    imported on the phone (advanced --import-on-phone), a launcher that imports it."""
     from arcane_patcher import content_set
     from arcane_patcher.patch import KIT_DEX
 
+    if import_on_phone:
+        if content is not None:
+            return [Check("content set", False, "--content and --import-on-phone exclude each other",
+                          "give the content set (built into the APK), or let the phone import it, not both")]
+        if not content_set.import_supported(pf.kit(KIT_DEX[kind])):
+            return [Check("content set", False, f"the launcher in patch file {pf.version} cannot import the content "
+                          "set on the phone", "get the current patch file")]
+        return [Check("content set", True, "imported on the phone after installing (--import-on-phone): copy your "
+                      "content zip to the phone")]
     if content is None:
         return [Check("content set", False, "none given (--content)", CONTENT_HINT)]
     out = []
@@ -197,35 +207,61 @@ def _output(out: Path) -> Check:
                  "" if ok else "choose another output location")
 
 
+def _signing(keystore: Path | None, alias: str, env: dict[str, str]) -> Check:
+    """The key the build signs with: the community key, or the user's keystore (advanced)."""
+    from arcane_patcher import signing
+
+    if keystore is not None:
+        return _keystore(keystore, alias, env)
+    try:
+        signing.community_key()
+    except signing.SigningError as e:
+        return Check("signing", False, str(e), e.hint)
+    return Check("signing", True, f"the community key (certificate sha256 {signing.COMMUNITY_CERT_SHA256[:16]}…): "
+                 "builds by anyone update each other")
+
+
+# the check that reports each field a product requires (products.Field.required) when it is not given
+FIELD_CHECKS = {"apk": "APK", "content": "content set"}
+
+
 def checks(variant: str | None = None, apk: Path | None = None, keystore: Path | None = None,
            ks_alias: str = "androiddebugkey", out: Path | None = None, emulator_zip: Path | None = None,
            server_dir: Path | None = None, options: dict[str, bool] | None = None, patch_file: Path | None = None,
            allow_unofficial: bool = False, env: dict[str, str] | None = None,
-           content: Path | None = None) -> list[Check]:
+           content: Path | None = None, import_on_phone: bool = False, standard: bool = False,
+           package: str | None = None, adb=None, serial: str | None = None) -> list[Check]:
     """Every requirement of a build with these options (the ones given; a check without its input is skipped).
-    `options`: the build options (patch.options_plan's keyword arguments; default all on)."""
+    `options`: the build options (patch.options_plan's keyword arguments; default all on). `standard`: a standard
+    build (products.py), which needs the official patch file. `serial`: the phone to check (device.choose). `adb`: how
+    to reach a phone (device.py; default the adb
+    found on this computer), to check the installed app's signing key."""
     env = os.environ if env is None else env
     found, pf = _patch_file(patch_file, allow_unofficial)
+    if standard and pf is not None and not pf.official:
+        found.append(Check("standard build", False, f"the patch file found is not the official one ({pf.trust})",
+                           "download the current release (its patch file is signed by the project), or build with "
+                           "`build advanced` and --allow-unofficial (a custom build)"))
     if pf is not None and variant is not None and variant not in pf.variants:
         found.append(Check("variant", False, f"the patch file has no variant {variant!r}",
                            "use a patch file that has it"))
     elif pf is not None and variant is not None and pf.variants[variant].get("kind") == "offline":
         found.append(_python(pf))
-        found.append(_server(pf, emulator_zip, server_dir))
+        found.append(_server(pf, emulator_zip, server_dir, bundled=not import_on_phone))
         found.append(_downloads(pf))
     if pf is not None and variant is not None and variant in pf.variants:
-        found += _content(pf, pf.variants[variant].get("kind"), content)
-    # a variant asks about a build: one needs the APK and the keystore, so their absence is not "ready to build"
+        found += _content(pf, pf.variants[variant].get("kind"), content, import_on_phone)
+    # a variant asks about a build: one needs the APK, so its absence is not "ready to build"
     if apk is not None:
         found += _apk(apk, variant or "multi", pf, options or {})
     elif variant is not None:
         found.append(Check("APK", False, "none given (--apk)", APK_HINT))
-    if keystore is not None:
-        found.append(_keystore(keystore, ks_alias, env))
-    elif variant is not None:
-        from arcane_patcher.signing import NEW_KEYSTORE_HINT
+    if variant is not None or keystore is not None:
+        found.append(_signing(keystore, ks_alias, env))
+    if variant is not None and pf is not None and variant in pf.variants:
+        from arcane_patcher import device
 
-        found.append(Check("keystore", False, "none given (--keystore)", NEW_KEYSTORE_HINT))
+        found.append(device.installed_check(pf, variant, apk, package, keystore, ks_alias, env, adb, serial))
     if out is not None:
         found.append(_output(out))
     return found

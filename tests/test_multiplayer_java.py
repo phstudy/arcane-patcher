@@ -28,7 +28,7 @@ JAVA_SRC = kit.ANDROID_DIR / "multiplayer" / "java" / "arcane" / "multiplayer"
 CONTENT_SRC = kit.ANDROID_DIR / "common" / "java" / "arcane" / "content"
 PLAIN_CONTENT = ("Files", "GamedataDelta", "LocalCdn", "Source")  # Android-free shared classes
 TEST_JAVA = ROOT / "tests" / "java" / "arcane" / "multiplayer"
-PLAIN_JAVA = ("ServerUrl", "LoopbackProxy", "JoinLink", "MetaRewrite")  # Android-free, and no library needed
+PLAIN_JAVA = ("ServerUrl", "LoopbackProxy", "JoinLink", "MetaRewrite", "StartStatus")  # Android-free, and no library needed
 pytestmark = pytest.mark.skipif(not (shutil.which("javac") and shutil.which("java")), reason="no JDK")
 
 
@@ -479,3 +479,25 @@ def test_delta_matches_the_server(tmp_path):
     other.write_bytes(original[::-1])
     assert java(str(out), "arcane.content.ApplyDelta", str(other), str(tmp_path / "edits.delta"),
                 str(tmp_path / "x.out"))[0].startswith("error: the gamedata delta is for another gamedata")
+
+
+@pytest.mark.parametrize("bundled, imported, saved", [
+    ("true", "true", "http://203.0.113.5:18080"),  # updated from an import build: its import is still on the phone
+    ("true", "false", "http://203.0.113.5:18080"),  # ... and after the import was removed (Leftovers)
+    ("true", "true", None), ("true", "false", None),  # fresh install / no server yet
+])
+def test_a_build_with_the_content_set_never_speaks_of_importing(classes, bundled, imported, saved):
+    """The setup screen's opening status (StartStatus), whatever an earlier import build left: no import words in a
+    build that carries the content set."""
+    out = "\n".join(java(str(classes), "arcane.multiplayer.StartStatus", bundled, imported, *([saved] if saved else [])))
+    assert "import" not in out.lower() and "zip" not in out.lower(), out
+    if saved:
+        assert out.startswith("Last server: " + saved)
+
+
+def test_an_import_build_asks_for_the_zip_then_says_imported(classes):
+    assert java(str(classes), "arcane.multiplayer.StartStatus", "false", "false") == ["<ask for the zip>"]
+    assert java(str(classes), "arcane.multiplayer.StartStatus", "false", "true", "http://h:1")[0].startswith("Last server")
+    setup = (JAVA_SRC / "SetupActivity.java").read_text(encoding="utf-8")
+    assert "StartStatus.afterImport(AppContent.isBundled(this)" in setup and "Game data imported" not in setup
+    assert "StartStatus.opening(" in setup and "onPostCreate" in setup

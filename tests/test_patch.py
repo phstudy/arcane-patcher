@@ -363,7 +363,7 @@ def _xmltree(tmp_path: Path, manifest: bytes) -> str:
     with zipfile.ZipFile(tmp_path / "m.zip", "w") as z:
         z.writestr("AndroidManifest.xml", manifest)
     return subprocess.run([str(_aapt2()), "dump", "xmltree", "--file", "AndroidManifest.xml",
-                           str(tmp_path / "m.zip")], check=True, capture_output=True, text=True).stdout
+                           str(tmp_path / "m.zip")], check=True, capture_output=True, text=True, encoding="utf-8").stdout
 
 
 @needs_apk
@@ -414,7 +414,7 @@ def test_resource_table_package_renamed(tmp_path):
         z.writestr("AndroidManifest.xml", manifest)
         z.writestr("resources.arsc", out, compress_type=zipfile.ZIP_STORED)
     res = subprocess.run([str(_aapt2()), "dump", "resources", str(tmp_path / "r.apk")],
-                         capture_output=True, text=True)
+                         capture_output=True, text=True, encoding="utf-8")
     assert res.returncode == 0, res.stderr
     assert f"Package name={pkg}.offline id=7f" in res.stdout
 
@@ -482,3 +482,31 @@ def test_real_v29_multiplayer_entries(tmp_path):
                 "JoinLink", "QrDecoder"):
         assert rulesgen.dex_defines(out[dex_name], f"Larcane/multiplayer/{cls};"), cls
     assert rulesgen.dex_defines(out[dex_name], "Lcom/google/zxing/qrcode/QRCodeReader;")  # embedded ZXing
+
+
+@needs_apk
+def test_real_v29_import_build(tmp_path):
+    """An advanced multiplayer build without the content set (--import-on-phone), from the real APK with this
+    checkout's kit: the launcher imports the set (content.json without "bundled"), the APK carries none of it, is
+    signed with the community key and records itself as a custom build; verify says so. 0.4.0's small APK."""
+    import json
+
+    from arcane_patcher import apksign, kit, patchfile, signing, verify
+
+    if kit.problems():
+        pytest.skip("no kit (python -m arcane_patcher.kitbuild)")
+    pf = patchfile.PatchFile.open(make_patch_file(tmp_path / "pf", kit_dir=kit.KIT_DIR), keys=keys_for_tests())
+    out = patch.patch(APK, tmp_path / "multi-import.apk", "multi", patch_file=pf, import_on_phone=True, env={})
+    with zipfile.ZipFile(out) as z:
+        names = set(z.namelist())
+        assert "bundled" not in json.loads(z.read(patch.CONTENT_ASSET))
+        assert not [n for n in names if n.startswith("assets/arcane_content/content/")]
+        assert "assets/bundles/included_manifest" not in names or z.read("assets/bundles/included_manifest") == \
+            zipfile.ZipFile(APK).read("assets/bundles/included_manifest")  # the APK's own, if it has one
+        info = json.loads(z.read(patch.BUILD_ASSET))
+    assert info["tier"] == "custom" and info["changed"] == ["--import-on-phone", "--patch"] and info["content_sha256"] is None
+    import hashlib
+
+    assert hashlib.sha256(apksign.verify_v2(out)).hexdigest() == signing.COMMUNITY_CERT_SHA256
+    assert out.stat().st_size < 200 << 20
+    assert verify.verify(out, []).kind == verify.CUSTOM

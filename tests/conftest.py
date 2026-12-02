@@ -68,3 +68,12 @@ def patch_file(tmp_path):
     from arcane_patcher import patchfile
 
     return patchfile.PatchFile.open(make_patch_file(tmp_path / "pf"), keys=keys_for_tests())
+
+
+@pytest.fixture(autouse=True)
+def no_phone(monkeypatch):
+    """doctor never reaches this computer's adb in tests (a phone plugged in would change their results); the device
+    tests pass their own stand-in adb."""
+    from arcane_patcher import device
+
+    monkeypatch.setattr(device, "system_adb", lambda: None)

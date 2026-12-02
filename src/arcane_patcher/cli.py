@@ -1,19 +1,19 @@
-"""arcane-patcher: build a variant of your own v29 APK.
+"""arcane-patcher: build the offline or multiplayer app from your own copy of the v29 game.
 
-    arcane-patcher build {offline,multi} --apk PATH --content PATH --out PATH --keystore PATH [--ks-alias A]
-        [--patch FILE] [--allow-unofficial] [--label TEXT] [--package NAME] [--version-code N]
-        [--emulator-zip PATH | --server-dir PATH]
-    arcane-patcher doctor [{offline,multi}] [--apk PATH] [--out PATH] [--keystore PATH] ...
+    arcane-patcher build offline --apk PATH --content PATH [--out PATH]          standard: published sha256
+    arcane-patcher build multi   --apk PATH --content PATH [--out PATH]
+    arcane-patcher build advanced {offline,multi} --apk PATH [--content PATH | --import-on-phone] [any option]
+    arcane-patcher doctor [offline | multi | advanced {offline,multi}] [the same options]
+    arcane-patcher verify APK [--published FILE]
     arcane-patcher keystore new --out PATH [--ks-alias A]
     arcane-patcher gui
     arcane-patcher notices
 
-The keystore's password comes from the environment variable ARCANE_KS_PASS ("android" for the alias androiddebugkey
-when unset). `doctor` lists what a build with those options needs, with a hint for each missing piece; `build` runs
-the same checks first. What a build changes comes from a patch file (arcane-patch-<version>.zip): --patch, else the
-newest one next to the program or in the user's data folder; one not signed by the project's release key is refused
-unless --allow-unofficial. Started without arguments (e.g. by a double-click), the program opens its window, a helper
-that fills in these options. See README.md.
+The products, their fields and every description come from products.py (one list for the command line, the window,
+doctor and the README). A standard build takes only the game APK and the content set: the defaults, the official patch
+file and the community signing key, so its sha256 is published; a standard command refuses any other option and
+names the advanced command instead. `doctor` lists what a build needs, with a hint for each missing piece; `build` runs
+the same checks first. Started without arguments (e.g. by a double-click), the program opens its window.
 """
 
 from __future__ import annotations
@@ -23,65 +23,89 @@ import os
 import sys
 from pathlib import Path
 
-from arcane_patcher.patch import VARIANT_NAMES
+from arcane_patcher import products
+from arcane_patcher.products import ADVANCED, STANDARD, VARIANTS
 from arcane_patcher.signing import DEBUG_ALIAS, PASSWORD_ENV
 
-FLAGS = (("guest-login", "log in as guest without the sign-in popup"),
-         ("ad-rewards", "rewarded-video placements grant their reward without a video; no ad is loaded or shown"),
-         ("skip-rate-prompt", "never show the store-rating popup"),
-         ("store-timers", "store cards count down to their sale's end"),
-         ("redeem-code", "Settings shows its REDEEM CODE row (the server takes the codes)"),
-         ("skip-consent", "answer the first-launch consent dialog without showing it"))
+
+class _AdvancedOnly(argparse.Action):
+    """An advanced option given to a standard command: refused, naming the advanced command."""
+
+    def __call__(self, parser, namespace, values, option_string=None):
+        variant = parser.prog.split()[-1]
+        parser.error(f"{option_string} is an advanced option: a standard build takes only the game APK and the content "
+                     f"set (and --out). Use `arcane-patcher {parser.prog.split()[1]} advanced {variant} ...` instead "
+                     "(a custom build: no published sha256)")
 
 
-def _build_options(b: argparse.ArgumentParser, required: bool) -> None:
-    b.add_argument("--apk", type=Path, required=required,
-                   help="your v29 APK, or a split bundle (.apkm / .xapk / zip)")
-    b.add_argument("--out", type=Path, required=required,
-                   help="the output .apk (single APK input) or directory of splits (bundle input)")
-    b.add_argument("--keystore", type=Path, required=required,
-                   help=f"your signing keystore (password in the environment variable {PASSWORD_ENV}); "
-                        "`arcane-patcher keystore new` makes one")
-    b.add_argument("--ks-alias", default=DEBUG_ALIAS, help=f"the key's alias (default {DEBUG_ALIAS})")
-    b.add_argument("--patch", type=Path, metavar="FILE",
-                   help="the patch file (arcane-patch-<version>.zip; default: the newest next to the program or in "
-                        "the user's data folder)")
-    b.add_argument("--allow-unofficial", action="store_true",
-                   help="accept a patch file not signed by the project's release key (it adds code to your app: only "
-                        "if you trust its source)")
-    src = b.add_mutually_exclusive_group()
-    src.add_argument("--emulator-zip", type=Path, help="offline: a server release zip instead of the patch file's "
-                                                       "(development)")
-    src.add_argument("--server-dir", type=Path, help="offline: a server checkout instead of the patch file's release "
-                                                     "(development)")
-    b.add_argument("--content", type=Path, metavar="PATH", required=required,
-                   help="your content set (your content zip, or a folder holding content/<release>/), built into the "
-                        "APK: one APK to install, nothing to import or download on the phone")
-    for flag, what in FLAGS:
-        b.add_argument(f"--{flag}", action=argparse.BooleanOptionalAction, default=True, help=f"{what} (default on)")
+def _add_field(p: argparse.ArgumentParser, f: products.Field, tier: str, required: bool) -> None:
+    kw = {"help": f.help, "dest": f.key}
+    if f.kind in ("file", "path", "out"):
+        p.add_argument(f.flag, type=Path, metavar=f.metavar or "PATH", required=required, **kw)
+    elif f.kind == "text":
+        p.add_argument(f.flag, metavar=f.metavar or None, **kw)
+    elif f.kind == "int":
+        p.add_argument(f.flag, type=int, metavar=f.metavar or "N", **kw)
+    elif f.kind == "flag":
+        p.add_argument(f.flag, action="store_true", **kw)
+    elif f.kind == "switch":
+        p.add_argument(f.flag, action=argparse.BooleanOptionalAction, default=True, **{**kw, "help": f"{f.help} "
+                                                                                                  "(default on)"})
+
+
+def _product_parser(sub, product: products.Product, tier: str, variant: str, for_build: bool, prog_word: str):
+    p = sub.add_parser(variant, allow_abbrev=False,
+                       help=f"{product.title}: {product.what}" if tier == STANDARD else f"{variant} (advanced)",
+                       description="\n".join(f"{k}: {v}" for k, v in product.lines()),
+                       formatter_class=argparse.RawDescriptionHelpFormatter)
+    for f in products.fields(tier, variant):
+        if f.kind == "secret":
+            continue
+        _add_field(p, f, tier, for_build and tier in f.required)
+    # not a build input: which connected phone doctor checks for an installed app signed with another key
+    p.add_argument("--serial", metavar="SERIAL", help="the phone to check for an installed app with another key (from "
+                   "`adb devices`; default ANDROID_SERIAL, or the one phone connected)")
+    if tier == STANDARD:  # the advanced options, refused with a pointer to the advanced command
+        for f in products.ADVANCED_ONLY:
+            if f.kind == "secret":
+                continue
+            names = [f.flag] + (["--no-" + f.flag[2:]] if f.kind == "switch" else [])
+            p.add_argument(*names, action=_AdvancedOnly, nargs=0 if f.kind in ("flag", "switch") else None,
+                           help=argparse.SUPPRESS, dest="_advanced")
+    p.set_defaults(tier=tier, variant=variant)
+    return p
+
+
+def _products_parsers(cmd: argparse.ArgumentParser, for_build: bool, word: str) -> None:
+    sub = cmd.add_subparsers(dest="product", required=for_build, metavar="{offline,multi,advanced}")
+    for key in VARIANTS:
+        _product_parser(sub, products.product(key), STANDARD, key, for_build, word)
+    adv = products.product("advanced")
+    a = sub.add_parser("advanced", allow_abbrev=False, help=adv.what, description=adv.what)
+    asub = a.add_subparsers(dest="variant_adv", required=True, metavar="{offline,multi}")
+    for key in VARIANTS:
+        _product_parser(asub, adv, ADVANCED, key, for_build, word)
 
 
 def parser() -> argparse.ArgumentParser:
-    ap = argparse.ArgumentParser(prog="arcane-patcher", description="Build a variant of your own v29 APK.",
-                                 allow_abbrev=False)
+    ap = argparse.ArgumentParser(prog="arcane-patcher", description="Build the offline or multiplayer app from your own "
+                                 "copy of the v29 game.", allow_abbrev=False)
     sub = ap.add_subparsers(dest="command", required=True)
-    b = sub.add_parser("build", help="build one variant", allow_abbrev=False, description=(
-        "offline: the game server runs on the phone; multi: the server (a multiplayer server with its battle "
-        "server) is chosen on the phone at every launch."))
-    b.add_argument("variant", choices=VARIANT_NAMES)
-    _build_options(b, required=True)
-    b.add_argument("--label", help="the launcher label (default: the patch file's, \"Offline\" / \"Multiplayer\")")
-    b.add_argument("--package", help="install under this package name (default: the input's plus \".offline\" / "
-                                     "\".multiplayer\")")
-    b.add_argument("--version-code", type=int, help="android:versionCode (default: from the patch file's version, "
-                                                    "so a build with a newer patch file installs as an update)")
-    b.add_argument("--log-level", help="the client's default log level (e.g. debug)")
-
+    b = sub.add_parser("build", help="build a product", allow_abbrev=False,
+                       description="\n\n".join(f"{p.title} ({p.key}):\n" + "\n".join(f"  {k}: {v}" for k, v in p.lines())
+                                               for p in products.products()),
+                       formatter_class=argparse.RawDescriptionHelpFormatter)
+    _products_parsers(b, True, "build")
     d = sub.add_parser("doctor", help="list what a build needs, with hints for what is missing", allow_abbrev=False)
-    d.add_argument("variant", nargs="?", choices=VARIANT_NAMES)
-    _build_options(d, required=False)
+    _products_parsers(d, False, "doctor")
 
-    k = sub.add_parser("keystore", help="signing keystores", allow_abbrev=False)
+    v = sub.add_parser("verify", help="is this APK a standard build of this patcher, and which", allow_abbrev=False)
+    v.add_argument("apk", type=Path, help="the APK (or the folder of a split build)")
+    v.add_argument("--published", type=Path, action="append", default=[], metavar="FILE",
+                   help="a release's published sha256 file (arcane-standard-<version>.json), besides the ones this "
+                        "program knows")
+
+    k = sub.add_parser("keystore", help="signing keystores (advanced builds)", allow_abbrev=False)
     ksub = k.add_subparsers(dest="keystore_command", required=True)
     kn = ksub.add_parser("new", help="create a new keystore (password from the environment variable "
                                      f"{PASSWORD_ENV}, else asked)", allow_abbrev=False)
@@ -94,15 +118,40 @@ def parser() -> argparse.ArgumentParser:
     return ap
 
 
+def build_kwargs(a: argparse.Namespace) -> dict:
+    """patch.patch's keyword arguments from parsed options (the standard ones: their fixed values)."""
+    get = lambda key, default=None: getattr(a, key, default)  # noqa: E731
+    if get("emulator_zip") and get("server_dir"):
+        raise SystemExit("--emulator-zip and --server-dir exclude each other")
+    if get("content") and get("import_on_phone"):
+        raise SystemExit("--content and --import-on-phone exclude each other: the content set goes into the APK, or "
+                         "the phone imports it")
+    out = {"keystore": get("keystore"), "label": get("label"), "ks_alias": get("ks_alias") or DEBUG_ALIAS,
+           "package": get("package"), "version_code": get("version_code"), "emulator_zip": get("emulator_zip"),
+           "server_dir": get("server_dir"), "log_level": get("log_level"), "patch_file": get("patch"),
+           "allow_unofficial": bool(get("allow_unofficial")), "content": get("content"),
+           "import_on_phone": bool(get("import_on_phone")), "standard": a.tier == STANDARD}
+    out.update({key: get(key, True) for key, _ in products.CLIENT_CHANGES})
+    return out
+
+
+def default_out(apk: Path, variant: str) -> Path:
+    """Next to the input: <name>-<offline|multiplayer>.apk for a single APK, a folder of that name for a split bundle."""
+    stem = f"{apk.stem}-{'multiplayer' if variant == 'multi' else variant}"
+    return apk.with_name(stem + (".apk" if apk.suffix.lower() == ".apk" else ""))
+
+
 def _doctor(a: argparse.Namespace) -> list:
     from arcane_patcher import doctor
 
-    return doctor.checks(a.variant, a.apk, a.keystore, a.ks_alias, a.out, a.emulator_zip, a.server_dir,
-                         options(a), a.patch, a.allow_unofficial, content=a.content)
-
-
-def options(a: argparse.Namespace) -> dict[str, bool]:
-    return {flag.replace("-", "_"): getattr(a, flag.replace("-", "_")) for flag, _ in FLAGS}
+    if getattr(a, "product", None) is None:
+        return doctor.checks()
+    kw = build_kwargs(a)
+    out = getattr(a, "out", None) or (default_out(a.apk, a.variant) if getattr(a, "apk", None) else None)
+    return doctor.checks(a.variant, a.apk, kw["keystore"], kw["ks_alias"], out, kw["emulator_zip"], kw["server_dir"],
+                         {key: kw[key] for key, _ in products.CLIENT_CHANGES}, kw["patch_file"],
+                         kw["allow_unofficial"], content=kw["content"], import_on_phone=kw["import_on_phone"],
+                         standard=kw["standard"], package=kw["package"], serial=getattr(a, "serial", None))
 
 
 def _line_buffered_output() -> None:
@@ -134,6 +183,10 @@ def main(argv: list[str] | None = None) -> int:
         bad = doctor.blocking(found)
         print("ready to build" if not bad else f"{len(bad)} thing(s) missing: see the hints above")
         return 1 if bad else 0
+    if a.command == "verify":
+        from arcane_patcher import verify
+
+        return verify.main(a.apk, a.published)
     if a.command == "keystore":
         return _new_keystore(a)
     if a.command == "notices":
@@ -145,11 +198,10 @@ def main(argv: list[str] | None = None) -> int:
     if bad := doctor.blocking(found):
         print(doctor.report(bad))
         raise SystemExit(f"cannot build: {len(bad)} thing(s) missing (see the hints above)")
-    patch(a.apk, a.out, a.variant, a.keystore, a.label, ks_alias=a.ks_alias, package=a.package,
-          version_code=a.version_code, emulator_zip=a.emulator_zip, server_dir=a.server_dir, log_level=a.log_level,
-          guest_login=a.guest_login, ad_rewards=a.ad_rewards, skip_rate_prompt=a.skip_rate_prompt,
-          store_timers=a.store_timers, skip_consent=a.skip_consent, redeem_code=a.redeem_code, patch_file=a.patch,
-          allow_unofficial=a.allow_unofficial, content=a.content)
+    if notes := [c for c in found if c.status == "note"]:  # e.g. the phone's app is signed with another key
+        print(doctor.report(notes))
+    kw = build_kwargs(a)
+    patch(a.apk, a.out or default_out(a.apk, a.variant), a.variant, **kw)
     return 0
 
 
@@ -182,7 +234,9 @@ def _new_keystore(a: argparse.Namespace) -> int:
         raise SystemExit("the password needs at least 6 characters")
     a.out.parent.mkdir(parents=True, exist_ok=True)
     apksign.create_keystore(a.out, a.ks_alias, password, common_name=a.name)
-    print(f"created {a.out} (key {a.ks_alias!r}). Keep it and its password: updates must be signed with the same key.")
+    print(f"created {a.out} (key {a.ks_alias!r}). Keep it and its password: updates must be signed with the same key. "
+          "An app signed with it cannot update over a standard build (signed with the community key), nor the "
+          "other way round.")
     return 0
 
 

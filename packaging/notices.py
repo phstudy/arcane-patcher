@@ -17,10 +17,11 @@ from importlib import metadata
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-BUNDLED = ("cryptography", "cffi", "pycparser", "truststore")  # the runtime dependencies of arcane-patcher (uv.lock)
+BUNDLED = ("cryptography", "cffi", "pycparser", "truststore", "deflate")  # the runtime dependencies of arcane-patcher (uv.lock)
 NOTES = {
     "cryptography": "cryptography's compiled extension statically links OpenSSL (Apache License 2.0) and Rust crates "
                     "(MIT and / or Apache License 2.0, as listed in cryptography's Cargo.lock).",
+    "deflate": "deflate's compiled extension statically links libdeflate (MIT License, its notice below).",
 }
 
 
@@ -67,7 +68,10 @@ def notices() -> str:
         dist = metadata.distribution(name)
         lic = dist.metadata.get("License-Expression") or dist.metadata.get("License") or ""
         note = NOTES.get(name, "")
-        out += _section(f"{name} {dist.version}: {lic}".rstrip(": "), (note + "\n\n" if note else "") + _dist_licenses(name))
+        text = _dist_licenses(name)
+        if name == "deflate":  # the wheel carries only the wrapper's license
+            text += "\n\n--- libdeflate COPYING\n" + (HERE / "licenses" / "libdeflate-COPYING").read_text(encoding="utf-8")
+        out += _section(f"{name} {dist.version}: {lic}".rstrip(": "), (note + "\n\n" if note else "") + text)
     pi = metadata.distribution("pyinstaller")
     out += _section(f"PyInstaller {pi.version} bootloader: GPL 2.0 or later with the bootloader exception "
                     "(the bundled program may be under any license)", _dist_licenses("pyinstaller"))

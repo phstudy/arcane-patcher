@@ -25,8 +25,10 @@ import java.util.Iterator;
 import java.util.Map;
 
 /**
- * The content set the APK carries (the patcher's --content: game data, ~1.7 GB; the player's own copy of the game's
- * files, never handed out by a server). Nothing is imported or copied out on the phone:
+ * The content set of this build: carried in the APK (content.json "bundled": the patcher's --content, every standard
+ * build), or imported on the phone (an advanced build with --import-on-phone: DataImport). The game data, ~1.7 GB, is
+ * the player's own copy of the game's files, never handed out by a server. In the APK, nothing is imported or copied
+ * out on the phone:
  *
  *   assets/BUNDLES<bundle>         every bundle of the set, stored: the game loads them straight from the APK as the
  *                                  bundles shipped with the app, listed by BUNDLES + "included_manifest" (the set's
@@ -39,12 +41,6 @@ public final class AppContent {
     public static final String CONTENT_ASSET = "arcane_content/content.json";
     public static final String SET_ROOT = "arcane_content/";
     public static final String BUNDLES = "bundles/";
-    /** Left by builds that imported the content set on the phone (external files dir): removed by prepare(). */
-    static final String LEGACY_IMPORT = "arcane_data";
-    /** The game's bundle cache (Unity's), in the external files dir: unused now that it loads every bundle from the APK. */
-    static final String GAME_BUNDLE_CACHE = "UnityCache";
-    static final String CACHE_CLEARED = "game_bundle_cache_cleared";
-
     private AppContent() {}
 
     private static JSONObject info(Context ctx) {
@@ -53,6 +49,16 @@ public final class AppContent {
         } catch (IOException | JSONException e) {
             throw new IllegalStateException("missing or unreadable asset " + CONTENT_ASSET, e);
         }
+    }
+
+    /** The APK carries the content set (else the setup screen imports it: DataImport). */
+    public static boolean isBundled(Context ctx) {
+        return info(ctx).optBoolean("bundled", false);
+    }
+
+    /** sha256 of the release's gamedata (an imported set's must be the same). */
+    public static String gamedataSha256(Context ctx) {
+        return info(ctx).optString("gamedata_sha256");
     }
 
     /** The client release the APK carries (the server's ARCANE_CLIENT). */
@@ -78,13 +84,15 @@ public final class AppContent {
         return out;
     }
 
-    /** The set's files other than its bundles: SET_ROOT content/<client>/... */
+    /** The set's files other than its bundles: SET_ROOT content/<client>/... in the APK, or the imported set. */
     public static Source set(Context ctx) {
+        if (!isBundled(ctx)) return Source.folder(DataImport.contentDir(ctx));
         return assets(ctx.getAssets(), SET_ROOT + "content/" + client(ctx) + "/");
     }
 
     /** The set's bundles by name. */
     public static Source bundles(Context ctx) {
+        if (!isBundled(ctx)) return Source.folder(new File(DataImport.contentDir(ctx), "assets"));
         return assets(ctx.getAssets(), BUNDLES);
     }
 
@@ -106,23 +114,20 @@ public final class AppContent {
         };
     }
 
-    /**
-     * At every start, before the game runs: what builds that imported the content set or downloaded the bundles left
-     * on the phone (an update from such a build) is removed, which frees up to 3 GB: the imported copy, and once the
-     * game's bundle cache.
-     */
+    /** At every start, before the game runs: what the other kind of build left (Leftovers). */
     public static void prepare(Context ctx) throws IOException {
-        File ext = ctx.getExternalFilesDir(null);
-        for (File base : new File[] {ext, ctx.getFilesDir()}) {
-            if (base == null) continue;
-            Files.deleteTree(new File(base, LEGACY_IMPORT));
-            Files.deleteTree(new File(base, LEGACY_IMPORT + ".tmp"));
+        Leftovers.prepare(isBundled(ctx), ctx.getExternalFilesDir(null), ctx.getFilesDir());
+        long installed;
+        try {
+            installed = ctx.getPackageManager().getPackageInfo(ctx.getPackageName(), 0).lastUpdateTime;
+        } catch (android.content.pm.PackageManager.NameNotFoundException e) {
+            throw new IOException("own package not found", e);
         }
-        File cleared = new File(ctx.getFilesDir(), CACHE_CLEARED);
-        if (!cleared.exists()) {
-            if (ext != null) Files.deleteTree(new File(ext, GAME_BUNDLE_CACHE));
-            Files.deleteTree(new File(ctx.getFilesDir(), GAME_BUNDLE_CACHE));
-            if (!cleared.createNewFile()) throw new IOException("cannot write " + cleared);
-        }
+        Leftovers.forgetCachedLocalization(String.valueOf(installed), ctx.getFilesDir(), ctx.getCacheDir(),
+                ctx.getExternalCacheDir());
+        final java.io.File ext = ctx.getExternalFilesDir(null), files = ctx.getFilesDir();
+        Thread empty = new Thread(() -> Leftovers.emptyTrash(ext, files), "arcane-empty-trash");
+        empty.setPriority(Thread.MIN_PRIORITY);
+        empty.start();
     }
 }

@@ -25,16 +25,25 @@ BUNDLES = {"manifest": b"UnityFS manifest " * 40, "audio_ui": b"UnityFS audio " 
 def release() -> dict:
     return {"client": CLIENT, "gamedata_sha256": hashlib.sha256(GAMEDATA).hexdigest(),
             "metadata_sha256": hashlib.sha256(set_files()["asset_bundle_metadata.json"]).hexdigest(),
-            "localization_sha256": {"English": "x"}}
+            "localization_sha256": {"English": hashlib.sha256(b"k|v\n").hexdigest(),
+                                    "German": hashlib.sha256(b"k|w\n").hexdigest(), "French": "an older version"}}
 
 
 def set_files(bundles: dict[str, bytes] = BUNDLES) -> dict[str, bytes]:
     meta = {"bundleInfo": [{"bundleName": n, "downloadSizeByte": len(b)} for n, b in bundles.items()]}
     files = {"asset_bundle_metadata.json": json.dumps(meta).encode(), "gamedata/gamedata-static.bin": GAMEDATA,
              "gamedata/gamedata-static.json": b"{}", "localization/Loc_English.txt": b"k|v\n",
-             "assets/.crc_seed.json": b"{}"}
+             "localization/Loc_German.txt": b"k|w\n", "localization/Loc_French.txt": b"k|old\n",
+             "assets/.crc_seed.json": json.dumps(SEED).encode()}
     files.update({f"assets/{n}": b for n, b in bundles.items()})
     return files
+
+
+# the CRC seed as the server's data_zip writes it, with an entry of a bundle not in the list and one whose size is wrong
+SEED = {"env one": [1, 7], "audio_ui": [len(BUNDLES["audio_ui"]), 3], "gone": [5, 9]}
+SEED_IN_THE_APK = b'{"audio_ui":[4200,3]}'  # one form: listed bundles of the right size, sorted, compact
+# files a folder or zip may also hold, which are not the set's: left out of the APK
+STRAYS = {".DS_Store": b"x", "assets/.crc_cache.json": b"{}", "notes.txt": b"mine", "localization/readme.md": b"x"}
 
 
 def make_zip(path: Path, files: dict[str, bytes] | None = None, client: str = CLIENT) -> Path:
@@ -55,16 +64,33 @@ def make_dir(path: Path, files: dict[str, bytes] | None = None) -> Path:
 
 @pytest.mark.parametrize("kind", ["zip", "dir"])
 def test_a_zip_or_a_folder(tmp_path, kind):
-    src = make_zip(tmp_path / "c.zip") if kind == "zip" else make_dir(tmp_path / "c")
+    files = {**set_files(), **STRAYS}
+    src = make_zip(tmp_path / "c.zip", files) if kind == "zip" else make_dir(tmp_path / "c", files)
     with content_set.open_checked(src, release()) as cs:
         got = {name: (e.stored, e.open().read()) for name, e in cs.apk_entries()}
     files = set_files()
+    files["assets/.crc_seed.json"] = SEED_IN_THE_APK
+    del files["localization/Loc_French.txt"]  # not the release's version: left out
     want = {BUNDLE_ROOT + rel.removeprefix("assets/"): (True, data) for rel, data in files.items()
             if rel.startswith("assets/")}
     want[BUNDLE_ROOT + INCLUDED_MANIFEST] = (True, BUNDLES["manifest"])  # the set's manifest, unchanged
     want.update({f"{CONTENT_ROOT}content/{CLIENT}/{rel}": (False, data) for rel, data in files.items()
                  if not rel.startswith("assets/")})
     assert got == want
+
+
+def test_only_the_releases_localization_goes_in(tmp_path):
+    """A Loc file of another version than the pinned one is left out and named (the server and the proxy would serve
+    that language in English anyway); an English file that is not the release's is refused (everything falls back
+    to it)."""
+    with content_set.open_checked(make_zip(tmp_path / "c.zip"), release()) as cs:
+        names = [n for n, _ in cs.apk_entries() if "/localization/" in n]
+        assert [n.rsplit("/", 1)[1] for n in names] == ["Loc_English.txt", "Loc_German.txt"]
+        assert cs.left_out_languages() == ["Loc_French.txt"]
+    files = set_files()
+    files["localization/Loc_English.txt"] = b"k|edited\n"
+    with pytest.raises(SystemExit, match="Loc_English.txt is not this release's"):
+        content_set.open_checked(make_zip(tmp_path / "e.zip", files), release())
 
 
 @pytest.mark.parametrize("change, expect", [
@@ -111,6 +137,18 @@ def test_launcher_and_server_markers_follow_the_sources():
     assert "assets/" + roots["SET_ROOT"] == CONTENT_ROOT and "assets/" + roots["BUNDLES"] == BUNDLE_ROOT
     assert content_set.launcher_supports(b"..." + content_set.LAUNCHER_MARKER + b"...")
     assert not content_set.launcher_supports(b"an older launcher")
+    assert content_set.IMPORT_MARKER == b"Larcane/content/DataImport;"
+    assert (android / "common/java/arcane/content/DataImport.java").is_file()
+    assert content_set.import_supported(b"..." + content_set.IMPORT_MARKER) and not content_set.import_supported(b"x")
+
+
+def test_the_launcher_learns_from_the_apk_whether_it_carries_the_set():
+    """content.json "bundled": true exactly when the APK carries the set (AppContent.isBundled reads that key)."""
+    app_content = (Path(patch.__file__).parent / "android/common/java/arcane/content/AppContent.java").read_text(
+        encoding="utf-8")
+    assert 'optBoolean("bundled", false)' in app_content
+    assert json.loads(patch.content_json(release(), True))["bundled"] is True
+    assert "bundled" not in json.loads(patch.content_json(release(), False))
 
 
 def _input_apk(path: Path) -> Path:
@@ -184,17 +222,20 @@ def test_both_variants_need_the_set_and_a_launcher_that_reads_it(tmp_path, monke
     monkeypatch.setattr(patch, "build_rules", lambda inputs, pf: (b"", {"client": "x", "lib": {}, "dex": {}, "assets": {}}))
     monkeypatch.setattr(patch, "check_plan", lambda plan, rules: None)
     monkeypatch.setattr(patch, "input_package", lambda inputs: "com.example.game")
-    monkeypatch.setattr(patch, "KeystoreSigner", lambda key: object())
-    monkeypatch.setattr(patch, "key_from_env", lambda *a: None)
+    monkeypatch.setattr(patch, "Signer", lambda key: object())
     c = make_zip(tmp_path / "c.zip")
     for variant in ("offline", "multi"):
         with pytest.raises(SystemExit, match="--content is required"):
-            patch.patch(tmp_path / "game.apk", tmp_path / "o.apk", variant, tmp_path / "k", env={},
-                        patch_file=patch_file)
-        # the test patch file's stand-in kit has no launcher that reads the set from the APK
+            patch.patch(tmp_path / "game.apk", tmp_path / "o.apk", variant, env={}, patch_file=patch_file)
+        # the test patch file's stand-in kit has no launcher that reads the set from the APK, nor one that imports it
         with pytest.raises(SystemExit, match="cannot read the content set from the APK"):
-            patch.patch(tmp_path / "game.apk", tmp_path / "o.apk", variant, tmp_path / "k", env={},
-                        patch_file=patch_file, content=c)
+            patch.patch(tmp_path / "game.apk", tmp_path / "o.apk", variant, env={}, patch_file=patch_file, content=c)
+        with pytest.raises(SystemExit, match="cannot import the content set on the phone"):
+            patch.patch(tmp_path / "game.apk", tmp_path / "o.apk", variant, env={}, patch_file=patch_file,
+                        import_on_phone=True)
+        with pytest.raises(SystemExit, match="exclude each other"):
+            patch.patch(tmp_path / "game.apk", tmp_path / "o.apk", variant, env={}, patch_file=patch_file,
+                        import_on_phone=True, content=c)
     assert not (tmp_path / "o.apk").exists()
 
 
@@ -234,10 +275,10 @@ def test_cli_and_window_pass_the_set(tmp_path, monkeypatch):
     seen = {}
     monkeypatch.setattr(patch, "patch", lambda *a, **k: seen.update(kw=k))
     monkeypatch.setattr(cli, "_doctor", lambda a: [])
-    cli.main(["build", "offline", "--apk", "a", "--out", "o", "--keystore", "k", "--content", "c.zip"])
+    cli.main(["build", "offline", "--apk", "a", "--out", "o", "--content", "c.zip"])
     assert seen["kw"]["content"] == Path("c.zip")
     with pytest.raises(SystemExit):  # required
-        cli.main(["build", "offline", "--apk", "a", "--out", "o", "--keystore", "k"])
+        cli.main(["build", "offline", "--apk", "a", "--out", "o"])
     for variant in ("offline", "multi"):
-        args = gui.build_command(gui.Form(variant=variant, apk="/x/a.apk", content="/x/c.zip"))
+        args = gui.build_command(gui.Form(variant=variant, values={"apk": "/x/a.apk", "content": "/x/c.zip"}))
         assert Path(args[args.index("--content") + 1]) == Path("/x/c.zip")

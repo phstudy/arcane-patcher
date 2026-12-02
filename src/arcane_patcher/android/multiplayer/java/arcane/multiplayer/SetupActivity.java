@@ -10,13 +10,16 @@
 package arcane.multiplayer;
 
 import arcane.content.AppContent;
+import arcane.content.DataImport;
 import arcane.netguard.NetGuard;
 
 import android.Manifest;
 import android.app.Activity;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.graphics.Rect;
 import android.graphics.Typeface;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
@@ -31,6 +34,7 @@ import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.ProgressBar;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
@@ -47,7 +51,9 @@ import java.nio.charset.StandardCharsets;
 /**
  * Launcher of the multiplayer variant. The APK carries the content set (the player's own copy of the game's files,
  * AppContent): the game loads its bundles from the APK and the proxy answers its other downloads from it
- * (LoopbackProxy); no server hands them out. The player enters the game server's address (e.g. http://203.0.113.5:18080) by typing it,
+ * (LoopbackProxy); no server hands them out. An advanced build without it (--import-on-phone) asks for the game data
+ * zip the first time (DataImport) and the proxy answers every download from the imported copy. The player enters the
+ * game server's address (e.g. http://203.0.113.5:18080) by typing it,
  * by scanning the QR code of the server's join page (ScanActivity), or by opening its deep link
  * arcane://connect?url=... (a phone's camera app scanning that code; JoinLink). Whichever way, the address is
  * checked the same way (GET /status/maintenance.json, directly and through the loopback proxy the game uses), saved,
@@ -77,11 +83,13 @@ public final class SetupActivity extends Activity {
     }
     static final String EXTRA_PLAY = "arcane.multiplayer.play";  // connect to the saved server right away (after a restart)
     private static final int TIMEOUT_MS = 10000;
-    private static final int REQ_CAMERA = 1, REQ_SCAN = 2;
+    private static final int REQ_CAMERA = 1, REQ_SCAN = 2, REQ_DATA = 3;
 
     private final Handler ui = new Handler(Looper.getMainLooper());
     private EditText address;
-    private Button play, scan;
+    private Button play, scan, data;
+    private ProgressBar progress;
+    private boolean importing;
     private TextView status;
     private LinearLayout column;
     private boolean busy, launched;
@@ -96,19 +104,31 @@ public final class SetupActivity extends Activity {
         }
         buildUi();
         ServerUrl saved = ProxyProvider.saved(this);
-        if (saved != null) {
-            address.setText(saved.toString());
-            say("Last server: " + saved + "\nTap Play, or enter or scan another address to change server.", false);
-        } else {
-            say("Enter the address of the game server you play on, as its host gave it to you (host name or IP and "
-                    + "port, e.g. http://203.0.113.5:18080), or scan the QR code of its join page.", false);
-        }
+        if (saved != null) address.setText(saved.toString());
+        showOpening();
         if (i != null && Intent.ACTION_VIEW.equals(i.getAction()) && i.getDataString() != null) {
             fromLink(i.getDataString());
-        } else if (i != null && i.getBooleanExtra(EXTRA_PLAY, false) && saved != null && state == null) {
+        } else if (i != null && i.getBooleanExtra(EXTRA_PLAY, false) && saved != null && state == null
+                && DataImport.isImported(this)) {
             connect();
         }
         if (LoopbackProxy.error() != null) say(LoopbackProxy.error(), true);
+    }
+
+    /** The status the screen opens with (StartStatus: nothing about importing in a build that carries the set). */
+    private void showOpening() {
+        ServerUrl saved = ProxyProvider.saved(this);
+        String opening = StartStatus.opening(AppContent.isBundled(this), DataImport.isImported(this),
+                saved != null ? saved.toString() : null);
+        if (opening == null) showNeedData(null);
+        else say(opening, false);
+    }
+
+    @Override
+    protected void onPostCreate(Bundle state) {
+        super.onPostCreate(state);
+        // after the system restored the screen's saved state: the status is this build's, never an earlier one's
+        if (state != null && !busy && !importing) showOpening();
     }
 
     /** A deep link (a phone's camera app or a browser opened the server's join link): fill in its address. */
@@ -167,6 +187,11 @@ public final class SetupActivity extends Activity {
         play.setOnClickListener(v -> connect());
         scan = Style.secondary(this, "Scan QR code");
         scan.setOnClickListener(v -> scan());
+        data = Style.primary(this, "Choose the game data zip");
+        data.setOnClickListener(v -> chooseZip());
+        progress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        progress.setMax(1000);
+        progress.setVisibility(android.view.View.GONE);
         status = Style.text(this, 15, Style.PARCHMENT);
         status.setPadding(0, dp16, 0, 0);
 
@@ -174,6 +199,11 @@ public final class SetupActivity extends Activity {
         card.setOrientation(LinearLayout.VERTICAL);
         card.setPadding(Style.dp(this, 20), Style.dp(this, 20), Style.dp(this, 20), Style.dp(this, 20));
         card.setBackground(Style.shape(this, Style.alpha(Style.VIOLET, 0.92f), 20, Style.alpha(Style.GOLD, 0.45f), 1));
+        LinearLayout.LayoutParams dataAt = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Style.dp(this, 56));
+        dataAt.bottomMargin = Style.dp(this, 20);
+        card.addView(data, dataAt);
+        card.addView(progress, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        data.setVisibility(DataImport.isImported(this) ? android.view.View.GONE : android.view.View.VISIBLE);
         card.addView(label);
         card.addView(address, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         LinearLayout.LayoutParams playAt = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Style.dp(this, 56));
@@ -233,6 +263,8 @@ public final class SetupActivity extends Activity {
     private void say(String message, boolean problem) {
         status.setTextColor(problem ? Style.ROSE : Style.PARCHMENT);
         status.setText(message);
+        // under the buttons, a landscape phone shows only the message's first line: scroll the whole of it into view
+        status.post(() -> status.requestRectangleOnScreen(new Rect(0, 0, status.getWidth(), status.getHeight()), false));
     }
 
     // --- scanning ---
@@ -268,6 +300,10 @@ public final class SetupActivity extends Activity {
     @Override
     protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
+        if (request == REQ_DATA) {
+            if (result == RESULT_OK && data != null && data.getData() != null) importZip(data.getData());
+            return;
+        }
         if (request != REQ_SCAN) return;
         if (result == RESULT_OK && data != null && data.getStringExtra(ScanActivity.EXTRA_URL) != null) {
             address.setText(data.getStringExtra(ScanActivity.EXTRA_URL));
@@ -277,10 +313,74 @@ public final class SetupActivity extends Activity {
         }
     }
 
+    // --- the game data zip ---
+
+    private void showNeedData(String error) {
+        data.setVisibility(android.view.View.VISIBLE);
+        say((error != null ? "The game data could not be imported: " + error + "\n\n" : "")
+                + arcane.content.Leftovers.reimportReason(getFilesDir())
+                + (arcane.content.Leftovers.switchedToImport(getFilesDir()) ? "It is" : "The first time, the game needs "
+                + "its data file,") + " the game data zip (about 1.6 GB), made from your own "
+                + "copy of the game (see the patcher's README). Copy it to this phone (for example to Downloads), then "
+                + "choose it here. It is imported once; the zip can be deleted afterwards.", error != null);
+    }
+
+    private void chooseZip() {
+        if (importing) return;
+        Intent pick = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        pick.addCategory(Intent.CATEGORY_OPENABLE);
+        pick.setType("*/*");
+        pick.putExtra(Intent.EXTRA_MIME_TYPES, new String[] {"application/zip", "application/x-zip-compressed", "application/octet-stream"});
+        startActivityForResult(pick, REQ_DATA);
+    }
+
+    private void importZip(Uri uri) {
+        importing = true;
+        data.setEnabled(false);
+        play.setEnabled(false);
+        progress.setVisibility(android.view.View.VISIBLE);
+        say("Importing the game data…", false);
+        final android.content.Context app = getApplicationContext();
+        new Thread(() -> {
+            String error = null;
+            try {
+                DataImport.run(app, uri, (done, total, entry) -> {
+                    if (total > 0) ui.post(() -> {
+                        progress.setProgress((int) (done * 1000 / total));
+                        say("Importing the game data… " + (done * 100 / total) + "%", false);
+                    });
+                });
+            } catch (java.io.IOException | RuntimeException e) {
+                android.util.Log.w(ProxyProvider.TAG, "data import failed", e);
+                error = e.getMessage() != null ? e.getMessage() : e.toString();
+            }
+            final String err = error;
+            ui.post(() -> {
+                importing = false;
+                data.setEnabled(true);
+                play.setEnabled(true);
+                progress.setVisibility(android.view.View.GONE);
+                if (isFinishing()) return;
+                if (err != null) {
+                    showNeedData(err);
+                    return;
+                }
+                ProxyProvider.useContent(this);
+                data.setVisibility(android.view.View.GONE);
+                ServerUrl last = ProxyProvider.saved(this);
+                say(StartStatus.afterImport(AppContent.isBundled(this), last != null ? last.toString() : null), false);
+            });
+        }, "arcane-multiplayer-import").start();
+    }
+
     // --- connecting ---
 
     private void connect() {
-        if (busy || launched) return;
+        if (busy || launched || importing) return;
+        if (!DataImport.isImported(this)) {
+            showNeedData(null);
+            return;
+        }
         final ServerUrl url;
         try {
             url = ServerUrl.parse(address.getText().toString());

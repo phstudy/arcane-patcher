@@ -7,6 +7,9 @@ license-files = ["LICENSE"]
 requires-python = ">=3.12"
 dependencies = [
     "cryptography>=50.0.2",
+    # libdeflate: the one deflate implementation every build uses, so the APK's bytes do not depend on the platform's
+    # zlib (Python 3.14 on Windows has zlib-ng); exact pin: another libdeflate version may compress differently
+    "deflate==0.9.0",
     "truststore>=0.10.4",
 ]
 

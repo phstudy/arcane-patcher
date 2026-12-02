@@ -13,6 +13,13 @@ APK, and nothing is imported or downloaded on the phone:
   CONTENT_ROOT content/<client>/<everything else>   deflated (bundle list, gamedata, localization): the server unpacks
                                                     these few files on its first start
 
+Only the set's own files go in, so two players with the same set get the same APK whatever else their folder or zip
+holds: the bundle list, the bundles it lists, gamedata/, the localization files the release pins exactly (a Loc file
+of another version is left out and named: the server and the multiplayer proxy serve that language in English
+anyway, so it changes nothing on the phone), and the CRC seed (CRC_SEED: the server's cache of each bundle's Unity
+CRC, which spares the phone decompressing every bundle) written again in one form (sorted, only the listed bundles
+whose size matches). Anything else in the folder or zip is left out.
+
 The offline launcher hands the server the installed APK to read the set from (ARCANE_CONTENT_ZIP,
 ARCANE_CONTENT_ZIP_ROOT = CONTENT_ROOT, ARCANE_CONTENT_ZIP_BUNDLES = BUNDLE_ROOT): the server checks the bundles in place
 and keeps no copy. The multiplayer app's proxy answers the game's other downloads (localization, gamedata) from it.
@@ -25,7 +32,9 @@ localization the server falls back to. The project never ships a content set: it
 from __future__ import annotations
 
 import hashlib
+import io
 import json
+import re
 import zipfile
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
@@ -41,11 +50,14 @@ MANIFEST_BUNDLE = "manifest"
 # what the launchers need to read the set from the APK (AppContent): a kit without it would build an APK whose game
 # data is never found
 LAUNCHER_MARKER = b"Larcane/content/AppContent;"
+# what the launchers need to import the set on the phone (an advanced build with --import-on-phone)
+IMPORT_MARKER = b"Larcane/content/DataImport;"
 # the server setting the offline launcher passes for where the APK holds the bundles: a server release without it
 # cannot read the set from the APK
 SERVER_MARKER = "ARCANE_CONTENT_ZIP_BUNDLES"
 SERVER_CONFIG = "src/arcane_server/config.py"
 FALLBACK_LANGUAGE = "English"
+CRC_SEED = "assets/.crc_seed.json"
 REQUIRED = ("asset_bundle_metadata.json", f"assets/{MANIFEST_BUNDLE}", "gamedata/gamedata-static.bin",
             "gamedata/gamedata-static.json", f"localization/Loc_{FALLBACK_LANGUAGE}.txt")
 
@@ -66,8 +78,10 @@ class Entry:
 class ContentSet:
     """content/<client>/ of a content zip or folder."""
 
-    def __init__(self, path: Path, client: str):
+    def __init__(self, path: Path, client: str, localization_sha256: dict[str, str] | None = None):
         self.path, self.client = Path(path), client
+        self.localization_sha256 = localization_sha256  # the release's pins (None: every Loc file goes in)
+        self._loc_ok: dict[str, bool] = {}
         self.prefix = f"content/{client}/"
         self._zip: zipfile.ZipFile | None = None
         if self.path.is_file():
@@ -115,10 +129,91 @@ class ContentSet:
         with self._opener(rel)() as f:
             return f.read()
 
+    def _listed(self) -> list[str]:
+        """The bundle names of the set's bundle list (empty when it is unreadable: problems() says so)."""
+        try:
+            meta = json.loads(self.read("asset_bundle_metadata.json").decode("utf-8"))
+            return [str(b["bundleName"]) for b in meta.get("bundleInfo", [])]
+        except (OSError, KeyError, ValueError, TypeError, AttributeError):
+            return []
+
+    def _own(self, rel: str, listed: set[str]) -> bool:
+        """`rel` is one of the set's own files (what goes into the APK)."""
+        if rel.startswith("assets/"):
+            return rel == CRC_SEED or rel.removeprefix("assets/") in listed
+        if rel.startswith("localization/"):
+            return re.fullmatch(r"localization/Loc_[A-Za-z]+\.txt", rel) is not None and self.pinned(rel)
+        return rel in ("asset_bundle_metadata.json", "gamedata/gamedata-static.bin", "gamedata/gamedata-static.json")
+
     def entries(self) -> Iterator[Entry]:
-        """Every file of the set, bundles last (the small files first: the APK's central directory lists them early)."""
-        for rel in sorted(self._entries, key=lambda r: (r.startswith("assets/"), r)):
+        """The set's own files (_own), bundles last (the small files first: the APK's central directory lists them
+        early); the CRC seed in its one form (crc_seed)."""
+        listed = set(self._listed())
+        for rel in sorted((r for r in self._entries if self._own(r, listed)),
+                          key=lambda r: (r.startswith("assets/"), r)):
+            if rel == CRC_SEED:
+                seed = self.crc_seed(listed)
+                if seed is not None:
+                    yield Entry(rel, len(seed), lambda seed=seed: io.BytesIO(seed))
+                continue
             yield Entry(rel, self._size(rel), self._opener(rel))
+
+    def pinned(self, rel: str) -> bool:
+        """The Loc file `rel` is the one the release pins (always, without pins)."""
+        if self.localization_sha256 is None:
+            return True
+        if rel not in self._loc_ok:
+            lang = rel.removeprefix("localization/Loc_").removesuffix(".txt")
+            want = self.localization_sha256.get(lang)
+            self._loc_ok[rel] = want is not None and hashlib.sha256(self.read(rel)).hexdigest() == want
+        return self._loc_ok[rel]
+
+    def left_out_languages(self) -> list[str]:
+        """The set's Loc files that are not the release's (left out of the APK: served in English)."""
+        return [r.removeprefix("localization/") for r in sorted(self._entries)
+                if re.fullmatch(r"localization/Loc_[A-Za-z]+\.txt", r) and not self.pinned(r)]
+
+    def crc_seed(self, listed: set[str]) -> bytes | None:
+        """The set's CRC seed ({bundle: [size, crc]}) in one form: the listed bundles whose size it records right,
+        sorted, compact; None when it has none or it is unreadable (the server then computes the CRCs itself)."""
+        try:
+            seed = json.loads(self.read(CRC_SEED).decode("utf-8"))
+        except (OSError, KeyError, ValueError):
+            return None
+        if not isinstance(seed, dict):
+            return None
+        out = {}
+        for name, value in seed.items():
+            rel = f"assets/{name}"
+            if (name in listed and rel in self._entries and isinstance(value, list) and len(value) == 2
+                    and all(type(v) is int for v in value) and value[0] == self._size(rel)):
+                out[name] = value
+        return json.dumps(out, sort_keys=True, separators=(",", ":")).encode() if out else None
+
+    def digest(self) -> str:
+        """sha256 over the set's own files as the APK gets them (name and sha256 of each, in order): the same for
+        everyone with the same set, whatever holds it (zip or folder, compression, other files)."""
+        h = hashlib.sha256()
+        for e in self.entries():
+            fh = hashlib.sha256()
+            with e.open() as f:
+                for block in iter(lambda: f.read(1 << 20), b""):
+                    fh.update(block)
+            h.update(f"{e.rel}\0{fh.hexdigest()}\n".encode())
+        return h.hexdigest()
+
+    def apk_names(self) -> list[str]:
+        return [name for name, _ in self.apk_entries()]
+
+    def write_to(self, w) -> None:
+        """Add the set's files to the APK being written (apksign.ZipWriter): bundles stored, read in blocks; the rest
+        deflated (apksign.deflate_raw)."""
+        for name, e in self.apk_entries():
+            with e.open() as src:
+                if e.stored:
+                    w.add_stream(name, e.size, src)
+                else:
+                    w.add(name, src.read())
 
     def apk_entries(self) -> Iterator[tuple[str, Entry]]:
         """(name in the APK, file) for every file the APK gets: the bundles under BUNDLE_ROOT, the set's manifest
@@ -152,6 +247,9 @@ class ContentSet:
         sized = sorted(n for n, s in listed.items() if f"assets/{n}" in self._entries and self._size(f"assets/{n}") != s)
         if sized:
             out.append(f"{len(sized)} bundles differ in size from the bundle list (e.g. {', '.join(sized[:3])})")
+        english = f"localization/Loc_{FALLBACK_LANGUAGE}.txt"
+        if self.localization_sha256 and FALLBACK_LANGUAGE in self.localization_sha256 and not self.pinned(english):
+            out.append(f"{english} is not this release's (sha256 differs): every language falls back to it")
         want = content.get("metadata_sha256")
         if want and hashlib.sha256(self.read("asset_bundle_metadata.json")).hexdigest() != want:
             out.append("asset_bundle_metadata.json is not this release's bundle list (sha256 differs): the content set of "
@@ -166,7 +264,7 @@ class ContentSet:
 def open_checked(path: Path, content: dict) -> ContentSet:
     """The content set at `path`, checked against the release `content` (PatchError listing every problem)."""
     client = content.get("client", "")
-    cs = ContentSet(path, client)
+    cs = ContentSet(path, client, content.get("localization_sha256"))
     if problems := cs.problems(content):
         cs.close()
         raise PatchError(f"--content {path} is not the {client} content set:\n  - " + "\n  - ".join(problems))
@@ -193,6 +291,11 @@ def too_large(apk_size: int, apk_files: int, cs: ContentSet) -> str:
 def launcher_supports(dex: bytes) -> bool:
     """The kit's launcher (offline.dex or multiplayer.dex) reads the content set from the APK."""
     return LAUNCHER_MARKER in dex
+
+
+def import_supported(dex: bytes) -> bool:
+    """The kit's launcher can import the content set on the phone (DataImport)."""
+    return IMPORT_MARKER in dex
 
 
 def server_supports(server_src: Path) -> bool:

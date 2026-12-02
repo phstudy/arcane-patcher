@@ -40,6 +40,23 @@ class PatchFileError(SystemExit):
     """A patch file problem, reported as a clear message."""
 
 
+# what a patch file's "content" holds, taken from its server release's content/clients/<client>.json (release.py)
+CONTENT_PIN_FIELDS = ("metadata_sha256", "gamedata_sha256", "gamedata_json_sha256", "localization_sha256")
+
+
+def server_content_pins(server_zip: bytes, client: str) -> dict | None:
+    """The content pins of release `client` in a server release zip (its content/clients/<client>.json): the one
+    source of the hashes a patch file checks the player's content set with. None when the zip has no such file."""
+    import io
+
+    try:
+        with zipfile.ZipFile(io.BytesIO(server_zip)) as z:
+            release = json.loads(z.read(f"content/clients/{client}.json"))
+    except (KeyError, zipfile.BadZipFile, ValueError):
+        return None
+    return {"client": client, **{k: release[k] for k in CONTENT_PIN_FIELDS if k in release}}
+
+
 def version_tuple(v: str) -> tuple[int, ...]:
     if not re.fullmatch(r"\d+(\.\d+)*", v or ""):
         raise PatchFileError(f"bad version {v!r}")
@@ -108,6 +125,12 @@ class PatchFile:
         except (zipfile.BadZipFile, KeyError, ValueError) as e:
             raise PatchFileError(f"patch file {path}: not a patch file ({e})") from None
         trust, key_id = _verify(info, TRUSTED_KEYS if keys is None else keys)
+        if info.get("server") and info["server"] in cache:
+            want = server_content_pins(cache[info["server"]], str(info.get("content", {}).get("client", "")))
+            if want is not None and want != info.get("content"):
+                raise PatchFileError(f"patch file {path.name}: its content pins are not those of its server release "
+                                     f"{info['server']} (content/clients/<release>.json); make it again with "
+                                     "arcane_patcher.release, which takes them from the server")
         return cls(path, info, trust, key_id, cache)
 
     # --- contents ---
@@ -119,6 +142,13 @@ class PatchFile:
     @property
     def official(self) -> bool:
         return self.trust == "official"
+
+    @property
+    def sha256(self) -> str:
+        """sha256 of the patch file itself (a build records which one made it)."""
+        if "\0sha256" not in self._cache:
+            self._cache["\0sha256"] = hashlib.sha256(self.path.read_bytes()).hexdigest().encode()
+        return self._cache["\0sha256"].decode()
 
     def compatible(self) -> bool:
         return version_tuple(__version__) >= version_tuple(str(self.info.get("min_patcher", "0")))
@@ -138,8 +168,9 @@ class PatchFile:
 
     @property
     def content(self) -> dict:
-        """The client release's content set the builds use: its name and the sha256 of its gamedata and localization
-        files (the phone checks the player's imported data against them)."""
+        """The client release's content set the builds use: its name and the sha256 of its bundle list, gamedata and
+        localization files, as its server release pins them (server_content_pins; a file whose pins differ from its
+        server's is refused when opened)."""
         return dict(self.info.get("content", {}))
 
     @property
