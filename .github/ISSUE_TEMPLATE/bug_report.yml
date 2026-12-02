@@ -17,7 +17,7 @@ body:
         Any one of these is enough (more is better):
         - **Patcher** version: the `arcane-patch-<version>.zip` or the program release you used (e.g. `0.4.0`)
         - **Build** number shown at the bottom right of the game screen (e.g. `2100004000`)
-        - **Server** version, if you play on a hosted server (e.g. `0.2.1`)
+        - **Server** version, if you play on a hosted server (e.g. `0.3.0`)
       placeholder: "Patcher 0.4.0 / build 2100004000"
     validations:
       required: true
