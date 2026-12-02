@@ -164,6 +164,22 @@ def _line_buffered_output() -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """The program (both entry points: python -m arcane_patcher and the packaged download). A reader that stops early
+    (`| head`, `| grep -q`, quitting less) ends it quietly with status 1, as Python's note on SIGPIPE recommends: no
+    traceback, and stdout pointed at devnull so the flush at exit cannot fail again."""
+    try:
+        code = _main(argv)
+        if sys.stdout is not None:
+            sys.stdout.flush()  # a closed pipe shows here, inside the try
+        return code
+    except BrokenPipeError:
+        if sys.stdout is not None:
+            devnull = os.open(os.devnull, os.O_WRONLY)
+            os.dup2(devnull, sys.stdout.fileno())
+        return 1
+
+
+def _main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
     if not argv:
         from arcane_patcher import gui

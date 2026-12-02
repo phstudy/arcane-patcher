@@ -114,7 +114,8 @@ jobs:
           security set-key-partition-list -S apple-tool:,apple: -s -k "$kp" "$kc" > /dev/null
           security list-keychains -d user -s "$kc" $(security list-keychains -d user | tr -d '"')
           rm "$RUNNER_TEMP/sign.p12"
-          id=$(security find-identity -v -p codesigning "$kc" | sed -n 's/.*"\(Developer ID Application:[^"]*\)".*/\1/p' | head -1)
+          found=$(security find-identity -v -p codesigning "$kc")
+          id=$(awk -F'"' '/Developer ID Application:/ && !done {print $4; done=1}' <<< "$found")
           [ -n "$id" ] || { echo "no Developer ID Application identity in MACOS_SIGN_P12" >&2; exit 1; }
           echo "ARCANE_CODESIGN_IDENTITY=$id" >> "$GITHUB_ENV"
       - name: PyInstaller
@@ -132,14 +133,16 @@ jobs:
           exe=dist/arcane-patcher; [ -f "$exe.exe" ] && exe="$exe.exe"
           [ -d dist/arcane-patcher.app ] && exe=dist/arcane-patcher.app/Contents/MacOS/arcane-patcher
           "$exe" --help
-          "$exe" notices | grep -q "Tcl"
+          # outputs are saved, then searched: a reader that stops at the first match closes the pipe while the
+          # program still writes (pipefail then fails the step on timing alone)
+          "$exe" notices > smoke-notices.txt; grep -q "Tcl" smoke-notices.txt
           # finds the patch file next to it (doctor without a product: the patch file's checks only); an unsigned
           # one (a manual run) is reported as unofficial
-          if [ "$GITHUB_REF_TYPE" = tag ]; then "$exe" doctor; else out=$("$exe" doctor || true); echo "$out" | grep -q "patch file:"; fi
+          if [ "$GITHUB_REF_TYPE" = tag ]; then "$exe" doctor; else out=$("$exe" doctor || true); grep -q "patch file:" <<< "$out"; fi
           # the products' descriptions (from emulator.lock) and the community key are inside the program
-          "$exe" build multi --help | grep -q "Arcane Server"
+          "$exe" build multi --help > smoke-help.txt; grep -q "Arcane Server" smoke-help.txt
           out=$("$exe" doctor offline || true)
-          echo "$out" | grep -q "the community key"
+          grep -q "the community key" <<< "$out"
       # one zip per platform: the program (its executable bit kept), the patch file next to it, the notices
       - name: Name the download
         shell: bash
