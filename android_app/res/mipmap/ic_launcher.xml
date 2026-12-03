@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- Android 7.x (no adaptive icons): the same drawing on a round background -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="48dp" android:height="48dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#3F51B5" android:pathData="M54,4 A50,50 0 1,1 53.99,4 Z" />
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="6" android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M54,32 L54,62 M42,50 L54,62 L66,50 M34,64 L34,76 L74,76 L74,64" />
+</vector>

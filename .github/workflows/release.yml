@@ -7,7 +7,8 @@
 # notices (packaging/bundle.py: the executable bit survives a browser download). On a tag the macOS executables are
 # signed with a Developer ID (secrets MACOS_SIGN_P12, base64, and MACOS_SIGN_P12_PASSWORD) and the zips notarized
 # (an App Store Connect API key: ASC_KEY_P8, ASC_KEY_ID, ASC_ISSUER_ID); the zips, their notices and the patch file
-# are attached to a draft release, with SHA256SUMS.txt (the sha256 of each). Actions are pinned to commits.
+# are attached to a draft release, with SHA256SUMS.txt (the sha256 of each). The Android app (job android) is built
+# from the same patch file and attached too. Actions are pinned to commits.
 #
 # The standard APKs' sha256 cannot be made here (CI has no game APK or content set, and the kit built here differs
 # from one built elsewhere): before publishing the draft, the maintainer downloads its program and patch file, builds
@@ -183,9 +184,64 @@ jobs:
             dist/arcane-patcher-${{ matrix.name }}.zip
             dist/THIRD_PARTY_NOTICES-${{ matrix.name }}.txt
 
+  # The Android app (android_app/build.py): the patcher on the phone. arm64 only: phones are arm64, and an x86_64
+  # Android device is in practice a PC emulator, whose computer runs the desktop program. Signed with the community
+  # key on every run, as the standard builds (no step runs only on a tag), and reproducible from the pins in build.py:
+  # the same commit and patch file give the same APK anywhere.
+  android:
+    needs: kit
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write  # attaches the app and its notices to the release
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e  # v6.8.0
+        with:
+          python-version: "3.14"
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3  # v4.9.1
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093  # v4.3.0
+        with:
+          name: patch-file
+          path: dist/
+      - run: uv sync --locked
+      - name: Android SDK, NDK and Rust at the versions build.py pins
+        run: |
+          pins=$(uv run python -c "import sys; sys.path.insert(0, 'android_app'); import build as b; from arcane_patcher import sdktools; print(sdktools.NDK_VERSION, b.BUILD_TOOLS, b.PLATFORM, *b.RUST)")
+          read -r ndk bt platform rust rust_sha <<< "$pins"
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$ndk" "build-tools;$bt" "platforms;$platform" > /dev/null
+          echo "ANDROID_BUILD_TOOLS=$ANDROID_HOME/build-tools/$bt" >> "$GITHUB_ENV"
+          # rustup checks each component against the channel manifest; the manifest is checked against its pin
+          curl -sSfL "https://static.rust-lang.org/dist/channel-rust-$rust.toml" -o "$RUNNER_TEMP/channel.toml"
+          uv run python -c "import hashlib, sys; d = hashlib.sha256(open(sys.argv[1], 'rb').read()).hexdigest(); sys.exit(0 if d == sys.argv[2] else f'Rust channel manifest sha256 {d}, pinned {sys.argv[2]}')" "$RUNNER_TEMP/channel.toml" "$rust_sha"
+          rustup toolchain install "$rust" --profile minimal --target aarch64-linux-android
+      - name: The app (arm64), signed with the community key
+        run: uv run python android_app/build.py --patch "$(ls dist/arcane-patch-*.zip)" --notices dist/THIRD_PARTY_NOTICES-android.txt
+      - name: Check the app's signature (apksigner's own output, android_app/appsign.py)
+        run: |
+          apk=$(ls dist/arcane-patcher-android-*.apk)
+          "$ANDROID_BUILD_TOOLS/apksigner" verify --print-certs --verbose --min-sdk-version 24 "$apk" > "$RUNNER_TEMP/verify.txt" 2>&1 || true
+          uv run python android_app/appsign.py "$RUNNER_TEMP/verify.txt"
+          sha256sum "$apk"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
+        with:
+          name: arcane-patcher-android
+          path: |
+            dist/arcane-patcher-android-*.apk
+            dist/THIRD_PARTY_NOTICES-android.txt
+      - uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65  # v2.6.2
+        if: startsWith(github.ref, 'refs/tags/')
+        with:
+          draft: true
+          files: |
+            dist/arcane-patcher-android-*.apk
+            dist/THIRD_PARTY_NOTICES-android.txt
+
   # the sha256 of everything the release carries (the programs, their notices, the patch file), one file
   checksums:
-    needs: build
+    needs: [build, android]
     runs-on: ubuntu-latest
     permissions:
       contents: write  # attaches SHA256SUMS.txt to the release
