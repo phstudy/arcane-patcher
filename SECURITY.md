@@ -19,6 +19,10 @@ What follows from it:
   APK is a standard build.
 - Any APK signed with it can install over an app built with it and read that app's data (its accounts). Install
   only APKs you built yourself or checked with the published sha256 or `verify`.
+- The Android app that builds on the phone is signed with the community key too: its signature does not say who made
+  it; the sha256 published with the release does. Anyone can sign an APK under the app's package name with this key
+  and install it over the app, and it keeps the permission to install apps the player gave the app. Download the app
+  only from the releases page and compare its sha256 before installing it.
 - The key never changes: a new key would make every installed build refuse the next update.
 - Patch files are signed with a different key, the project's Ed25519 release key, which is not in the repository;
   only that signature makes a patch file official.

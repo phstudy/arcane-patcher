@@ -104,6 +104,38 @@ your game APK and your content set, check the requirements, build. Each choice s
 needs; the advanced options appear only after ticking Advanced. The window is only a helper: it fills in the command
 line's options and runs it, and everything it does can be done on the command line.
 
+## Building on the phone
+
+**Experimental**: the Android app has been checked on an emulator only, not yet on a phone. If something goes wrong on
+your phone, please report it: https://github.com/phstudy/arcane-patcher/issues
+
+The Android app, `arcane-patcher-android-<version>.apk` on the releases page, builds the standard offline and
+multiplayer APKs on the phone itself, with the same patcher and patch file as the programs for computers, so its builds
+have the published sha256 too; no computer is needed. It needs:
+
+- **Android 7.0 or newer on a 64-bit ARM phone** (arm64): the app is built for arm64 only.
+- **Your game APK and your content set on the phone**, picked with the system's file picker; the app reads them where
+  they are and copies neither.
+- **About 4 GB of free space** besides those two files: the built APK (about 1.9 GB), and while it installs the
+  system's own copy of it (measured on an emulator: 3.6 GiB at most for the offline app, building and installing). The
+  app checks the space before it starts and removes the built APK once it is installed; the installed app then takes
+  about 1.9 GB.
+- **Permission to install apps**: Android asks once, before the app's first install (Settings > Install unknown apps >
+  Allow from this source); the app shows the way there.
+
+Open the app, choose Offline or Multiplayer, your game APK and your content set, then Build: the build goes on when you
+leave the screen (a notification shows it). When it is done the app shows the APK's sha256 and Install. An error is
+the patcher's own message, as on a computer.
+
+The app does not update itself: its version is shown at the top of its screen. For a new release, download the new
+`arcane-patcher-android-<version>.apk` from the releases page, compare its sha256 with the published one
+(`SHA256SUMS.txt`), and install it over the old one; the builds it made stay installed.
+
+The app is built by the release workflow from `android_app/` (`uv run python android_app/build.py --patch FILE`; the
+tools it needs, each pinned, are listed in that file) and is reproducible on Linux x86-64, where the workflow builds
+it: the same commit and the release's patch file give the same APK, byte for byte. Built on macOS, one file differs
+(cryptography's compiled Rust extension). It is signed with the community key (see Signing).
+
 ## Patch files
 
 The program is a generic applier; what a build changes comes from a **patch file**, `arcane-patch-<version>.zip`,
@@ -208,6 +240,11 @@ Because anyone can read it, a signature with the community key says nothing abou
 it: anyone can sign anything with it. To know that an APK is a standard build, compare its sha256 with the one
 published for the release, or run `arcane-patcher verify` on it (see Checking a build). Install only APKs you built
 yourself or checked that way: an APK signed with this key installs over your app and can read its data.
+
+The Android app (see Building on the phone) is signed with the community key as well, so its signature does not say
+who made it either: its sha256 published with the release does. Anyone can sign an APK under the app's package name
+with this key and install it over the app on your phone, and that APK keeps the permission to install apps you gave the
+app. Download the app only from the releases page and compare its sha256 before installing it.
 
 An advanced build can be signed with a key of your own instead (`--keystore`, `--ks-alias`; the password comes from
 the environment variable `ARCANE_KS_PASS`, for Android's debug keystore with alias `androiddebugkey` it defaults to
