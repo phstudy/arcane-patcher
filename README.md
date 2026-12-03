@@ -22,7 +22,7 @@ they are doing; a custom build has no published sha256.
 | Size | about 1.9 GB (the game and its content set in one APK) | about 1.9 GB (the game and its content set in one APK) |
 | After installing | open Offline, pick the game speed and an account (or a new player) and play; accounts can be exported and imported on that screen | open Multiplayer and enter the server's address (or scan the QR code of its join page); the address is entered on the phone, so one APK works with any server |
 | sha256 | published with each release: compare it, or run `arcane-patcher verify` on the APK (built from the reference game APK and a content set with every language of the release) | published with each release: compare it, or run `arcane-patcher verify` on the APK (built from the reference game APK and a content set with every language of the release) |
-| Also needed | nothing to download: the server is already inside the APK | a game server running Arcane Server 0.3.1 (or a later release for the same game version), with its battle server: https://github.com/phstudy/arcane-server/releases/tag/v0.3.1; a server of another game version is refused with a message |
+| Also needed | nothing to download: the server is already inside the APK | a game server running Arcane Server 0.3.2 (or a later release for the same game version), with its battle server: https://github.com/phstudy/arcane-server/releases/tag/v0.3.2; a server of another game version is refused with a message |
 
 Standard fields (`build offline` / `build multi`):
 
