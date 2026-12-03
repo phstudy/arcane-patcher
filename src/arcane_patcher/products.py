@@ -164,14 +164,15 @@ def products(platform: str = "desktop") -> list[Product]:
     sha256 = _sha256_line(platform)
     return [
         Product("offline", "Offline",
-                "the game with its server inside, on your phone: no network and no server to run",
-                short="The game with its server inside, on your phone: play alone, no network and no server needed.",
+                "the game with its server inside, on your phone: no server to run and no network needed to play",
+                short="The game with its server inside, on your phone: play alone, no network or server needed.",
                 who="playing alone",
                 size="about 1.9 GB (the game and its content set in one APK)",
                 after_install="open Offline, pick the game speed and an account (or a new player) and play; accounts "
-                              "can be exported and imported on that screen",
+                              "can be exported and imported on that screen, and the whole database saved and restored",
                 sha256=sha256,
-                needs="nothing to download: the server is already inside the APK"),
+                needs="nothing to download: the server is already inside the APK; when its setup screen opens it "
+                      "checks GitHub once for a newer server and takes it (without network it starts as it is)"),
         Product("multi", "Multiplayer",
                 "the game playing on a game server you choose, yours or someone else's",
                 short="The game playing on a game server you choose, yours or a friend's; the server's address is "

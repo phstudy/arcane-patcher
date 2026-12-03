@@ -13,4 +13,7 @@ the community key: install it only from this page, after comparing its sha256. *
 an emulator only, not yet on a phone. If something goes wrong on your phone, please report it:
 https://github.com/phstudy/arcane-patcher/issues
 
+Offline builds check for a newer server each time their setup screen opens and update it without a new APK; without
+network they start as they are. See Server updates in the README.
+
 Questions and help: [the community Discord](https://discord.gg/KCTzcPcZcz).

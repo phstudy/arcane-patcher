@@ -17,12 +17,12 @@ they are doing; a custom build has no published sha256.
 
 | | Offline | Multiplayer |
 | --- | --- | --- |
-| What | the game with its server inside, on your phone: no network and no server to run | the game playing on a game server you choose, yours or someone else's |
+| What | the game with its server inside, on your phone: no server to run and no network needed to play | the game playing on a game server you choose, yours or someone else's |
 | For | playing alone | sharing a server with friends, or joining someone's server |
 | Size | about 1.9 GB (the game and its content set in one APK) | about 1.9 GB (the game and its content set in one APK) |
-| After installing | open Offline, pick the game speed and an account (or a new player) and play; accounts can be exported and imported on that screen | open Multiplayer and enter the server's address (or scan the QR code of its join page); the address is entered on the phone, so one APK works with any server |
+| After installing | open Offline, pick the game speed and an account (or a new player) and play; accounts can be exported and imported on that screen, and the whole database saved and restored | open Multiplayer and enter the server's address (or scan the QR code of its join page); the address is entered on the phone, so one APK works with any server |
 | sha256 | published with each release: compare it, or run `arcane-patcher verify` on the APK (built from the reference game APK and a content set with every language of the release) | published with each release: compare it, or run `arcane-patcher verify` on the APK (built from the reference game APK and a content set with every language of the release) |
-| Also needed | nothing to download: the server is already inside the APK | a game server running Arcane Server 0.3.2 (or a later release for the same game version), with its battle server: https://github.com/phstudy/arcane-server/releases/tag/v0.3.2; a server of another game version is refused with a message |
+| Also needed | nothing to download: the server is already inside the APK; when its setup screen opens it checks GitHub once for a newer server and takes it (without network it starts as it is) | a game server running Arcane Server 0.3.2 (or a later release for the same game version), with its battle server: https://github.com/phstudy/arcane-server/releases/tag/v0.3.2; a server of another game version is refused with a message |
 
 Standard fields (`build offline` / `build multi`):
 
@@ -64,8 +64,12 @@ The patcher runs on your machine, on the APK you supply, and writes the result t
 file of the game's client (see Legal for exactly what a patch file holds). Every variant keeps the APK's own
 launcher icon.
 
-Both variants reach their game server and nothing else (measured on the device: the app's sockets, from the setup
-screen through login and the home screen; before, about 20 other addresses in four minutes):
+The game in both variants reaches its game server and nothing else (measured on the device: the app's sockets, from
+the setup screen through login and the home screen; before, about 20 other addresses in four minutes). The one
+other connection is the offline setup screen's own check for a newer server (see The offline variant's server): once
+each time the screen opens, before the server starts, https only, to github.com and the GitHub download hosts it
+redirects to (`*.githubusercontent.com`). Without network the screen starts at once with the server it has; playing
+never needs the network.
 
 - Every call in the game's code that opens a connection or looks up a host gets a check in front of it: any host
   but the game server (the phone itself for the offline variant, the chosen server for the multiplayer one) fails at
@@ -82,6 +86,9 @@ screen through login and the home screen; before, about 20 other addresses in fo
   the chosen server).
 - The SDKs' own switches for what runs outside the app (analytics, advertising id, crash reports, push) are off in
   the manifest, and Unity's analytics and crash reports are off in the game's player settings.
+- The offline setup screen's server update is the launcher's own code and the only connection past these checks:
+  it starts at `https://github.com/phstudy/arcane-server/releases` and follows a redirect only when it is https to
+  github.com or a host ending in `.githubusercontent.com`; the game's code never gets it.
 
 ## Download
 
@@ -341,6 +348,39 @@ On the phone the server starts as `python -m arcane_server`, reads the content s
 its first start, and
 keeps its database inside the app. The offline News page shows its items without images: the art is extracted from
 the asset bundles only on a hosted server, not on the phone.
+
+### Server updates
+
+The server is updated without a new APK (offline builds of patcher 0.7.0 and later). Each time the setup screen opens
+(not while the game runs), before the server starts, it reads `arcane-server-update.json` from the latest arcane-server
+release: within 3 seconds, else it starts as before (no network, no answer). Start can be pressed meanwhile; it plays
+with the server there is. The bottom line of the screen shows the server in use (`build <code> · server <version>`).
+
+- A newer server downloads on the screen: Start waits for it, or **Not this time** plays with the server there is
+  (the next opening offers it again). The zip is checked against the update file's sha256 and size; it is not signed:
+  the addresses are fixed (github.com's releases of arcane-server, https, GitHub's download hosts) and a zip that does
+  not match is deleted ("didn't match its published checksum"). It replaces the server whole and runs from then on.
+- `min_app` in the update file is the oldest app it runs in (the version of the patch file the APK was built with):
+  an older app keeps its server and says to rebuild it with the current arcane-patcher. A server is never replaced by
+  an older one, and a newer APK's own server wins over an older update.
+- There is no going back: a broken server release is fixed with a newer one, which the next opening of the setup
+  screen fetches even when the server in use cannot start (the check is the launcher's own, before the server). Until
+  the fix is published, a player who got the broken one cannot play: the loading screen says so as soon as the
+  server's process ends with an error ("Server X couldn't start. A fixed version is checked for every time you open
+  this screen."); a server that runs but never answers is reported after the screen's 4-minute wait.
+- Builds that are not standard read the system property `debug.arcane.update_base` (another releases address, for
+  tests: `adb shell setprop debug.arcane.update_base http://127.0.0.1:PORT/rel` with `adb reverse`); a standard
+  build always uses github.com.
+
+### Saving and restoring the database
+
+The setup screen's **Save database…** writes every account and all progress as one SQLite file
+(`arcane-offline-<date>-server-<version>.sqlite3`) where you choose, e.g. Downloads: SQLite's backup API with the
+app's own Python, consistent whether the server runs or not. **Restore database…** (not while the game runs) replaces
+every account and all progress on the device with such a file, after a warning; a file that is not a sound database
+of this server (it must open, pass SQLite's integrity check and have the server's account tables) is refused and
+nothing changes. There is no version check: a database from a newer server may not work with an older one. Export…
+and Import… stay the way to move one account to another server (they merge); the database file is a whole copy.
 
 ## Development
 
