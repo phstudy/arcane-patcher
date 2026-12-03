@@ -56,5 +56,5 @@ def test_live_apksigner(tmp_path):
                                        ("classes.dex", b"dex\n035\x00" + bytes(100))]))
     signing.Signer(None).sign(apk, 24)
     r = subprocess.run([str(_apksigner()), "verify", "--print-certs", "--verbose", "--min-sdk-version", "24", str(apk)],
-                       capture_output=True, text=True)
+                       capture_output=True, text=True, encoding="utf-8")
     assert appsign.problems(r.stdout + r.stderr) == []

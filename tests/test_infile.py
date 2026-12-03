@@ -5,6 +5,9 @@ import pytest
 
 from arcane_patcher import content_set, infile, patch
 
+# /proc/self/fd/N paths come from the Android app (and exist on Linux); Windows has neither them nor os.pread
+pytestmark = pytest.mark.skipif(os.name == "nt", reason="no /proc/self/fd paths or os.pread on Windows")
+
 
 def _zip(path, files):
     with zipfile.ZipFile(path, "w") as z:
@@ -36,7 +39,7 @@ def test_fd_path_is_read_through_the_descriptor(tmp_path):
 
 def test_fd_path_not_a_zip(tmp_path):
     bad = tmp_path / "notes.txt"
-    bad.write_text("not a zip")
+    bad.write_text("not a zip", encoding="utf-8")
     fd = os.open(bad, os.O_RDONLY)
     try:
         with pytest.raises(patch.PatchError, match="not a zip file"):
