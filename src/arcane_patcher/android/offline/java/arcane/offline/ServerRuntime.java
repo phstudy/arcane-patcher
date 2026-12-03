@@ -164,6 +164,37 @@ final class ServerRuntime {
         return new Started(order.get(0), last);
     }
 
+    /**
+     * Whether the server has failed: its last process ended with an error and none has started since. The loading
+     * screen then says so at once instead of waiting out its time-out (a server that cannot start ends within a
+     * second; the watcher still retries it with its back-off). A server that runs but never answers is not seen here:
+     * the time-out still covers it.
+     */
+    static final class Health {
+        private boolean running;
+        private Integer lastExit;
+
+        synchronized void started() {
+            running = true;
+            lastExit = null;
+        }
+
+        /** The process ended with `code` (not on a stop or restart the launcher asked for). */
+        synchronized void exited(int code) {
+            running = false;
+            lastExit = code;
+        }
+
+        /** Try again: wait for the next start. */
+        synchronized void retry() {
+            lastExit = null;
+        }
+
+        synchronized boolean failed() {
+            return !running && lastExit != null && lastExit != 0;
+        }
+    }
+
     private static String firstLine(String s) {
         String t = s.trim();
         int nl = t.indexOf('\n');
@@ -173,9 +204,21 @@ final class ServerRuntime {
     /**
      * Tests (desktop JVM): `order TABLE ABIS FORCED` prints the order; `start TABLE OUTCOME...` runs start() with one
      * outcome per attempt ("ok", "exit:CODE:OUTPUT", "alive:OUTPUT" or "throw:MESSAGE") and prints the log and the
-     * runtime that runs. TABLE uses ';' between lines, ABIS ','; FORCED "-" for none.
+     * runtime that runs. TABLE uses ';' between lines, ABIS ','; FORCED "-" for none. `health EVENT...` (started,
+     * exit:CODE, retry) prints Health.failed() after each.
      */
     public static void main(String[] args) throws IOException {
+        if (args[0].equals("health")) {
+            Health h = new Health();
+            System.out.println("failed " + (h.failed() ? "yes" : "no"));
+            for (int i = 1; i < args.length; i++) {
+                if (args[i].equals("started")) h.started();
+                else if (args[i].equals("retry")) h.retry();
+                else h.exited(Integer.parseInt(args[i].substring(5)));
+                System.out.println("failed " + (h.failed() ? "yes" : "no"));
+            }
+            return;
+        }
         List<ServerRuntime> all = parse(args[1].replace(';', '\n'));
         if (args[0].equals("order")) {
             String forced = args.length > 3 && !args[3].equals("-") ? args[3] : null;

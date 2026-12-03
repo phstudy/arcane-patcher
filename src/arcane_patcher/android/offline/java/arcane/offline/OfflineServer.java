@@ -41,6 +41,8 @@ import java.util.Map;
  *
  * Layout (app-internal files dir unless noted):
  *   arcane_offline/root/      Python home + the server's src/ tree, extracted from assets/arcane_offline/payload.zip per build
+ *   arcane_offline/server/    a newer server release the setup screen downloaded (ServerUpdate): run instead of the
+ *                             APK's own (root/app) while its version is above the APK's (SERVER_VERSION_ASSET)
  *   arcane_offline/arcane.sqlite3
  *   (external files dir)/logs/server.log
  *   arcane_offline/data/      the server's notes on the content set it reads from the installed APK (AppContent,
@@ -81,6 +83,9 @@ public final class OfflineServer {
     private static volatile int runningWarClubs;
     private static volatile boolean runningRewardMailOnly;
     private static volatile String runningPopulation;
+    private static volatile String runningServer;  // the server version the running process was started with
+    private static final ServerRuntime.Health health = new ServerRuntime.Health();
+    private static volatile Thread watcherThread;  // (for retryNow: out of the back-off sleep)
     private static volatile boolean restartNow;
     private static volatile boolean held;
     private static volatile boolean gameLaunched;
@@ -99,6 +104,34 @@ public final class OfflineServer {
 
     static File baseDir(Context ctx) {
         return new File(ctx.getFilesDir(), "arcane_offline");
+    }
+
+    /** Written by the patcher: the version of the server in the APK (offline.SERVER_VERSION_ASSET). */
+    static final String SERVER_VERSION_ASSET = "arcane_offline/server_version";
+
+    /** Where a downloaded server release goes (ServerUpdate). */
+    static File updateDir(Context ctx) {
+        return new File(baseDir(ctx), "server");
+    }
+
+    /** The version of the APK's own server ("0" when the build does not know it: any release is newer). */
+    static String bundledServerVersion(Context ctx) {
+        try {
+            String v = readAll(ctx.getAssets().open(SERVER_VERSION_ASSET)).trim();
+            return ServerUpdate.isVersion(v) ? v : "0";
+        } catch (IOException e) {
+            return "0";
+        }
+    }
+
+    /** The version of the server that runs: a downloaded release above the APK's own, else the APK's. */
+    public static String serverVersion(Context ctx) {
+        return ServerUpdate.inUse(updateDir(ctx), bundledServerVersion(ctx));
+    }
+
+    /** True if the server that runs is a downloaded release (not the APK's own). */
+    static boolean updateInUse(Context ctx) {
+        return !serverVersion(ctx).equals(bundledServerVersion(ctx));
     }
 
     /** In the external files dir (Android/data/<package>/files/logs) so it can be copied off the phone. */
@@ -146,7 +179,8 @@ public final class OfflineServer {
     /** True if the running server has the chosen settings (speed, Club Conquest size, inbox, population). */
     private static boolean runningAsChosen(Context ctx) {
         return runningSpeed == speed(ctx) && runningWarClubs == warClubs(ctx)
-                && runningRewardMailOnly == rewardMailOnly(ctx) && population(ctx).equals(runningPopulation);
+                && runningRewardMailOnly == rewardMailOnly(ctx) && population(ctx).equals(runningPopulation)
+                && serverVersion(ctx).equals(runningServer);
     }
 
     public static void setSpeed(Context ctx, int speed) {
@@ -208,14 +242,15 @@ public final class OfflineServer {
         }, PROVIDER_START_DELAY_MS);
     }
 
-    /** Start the server at the chosen speed, or restart it if it is running at another speed. */
+    /** Start the server at the chosen speed, or restart it if it runs at another speed or another server version. */
     public static synchronized void applySpeed(Context context) {
         Context ctx = context.getApplicationContext();
         start(ctx);
         Process p = proc;
         if (p != null && !runningAsChosen(ctx)) {
             setStatus("Restarting the server at " + speed(ctx) + "x, " + warClubs(ctx) + "-club Conquest"
-                    + (rewardMailOnly(ctx) ? ", reward mail only" : "") + ", other players: " + population(ctx));
+                    + (rewardMailOnly(ctx) ? ", reward mail only" : "") + ", other players: " + population(ctx)
+                    + ", server " + serverVersion(ctx));
             restartNow = true;
             p.destroy();
         }
@@ -231,6 +266,7 @@ public final class OfflineServer {
             return;
         }
         watcher = new Thread(() -> watch(ctx), "arcane-offline-server");
+        watcherThread = watcher;
         watcher.setDaemon(true);
         watcher.start();
     }
@@ -253,9 +289,14 @@ public final class OfflineServer {
                 setStatus("Starting server");
                 Process p = startServer(ctx);
                 proc = p;
+                health.started();
                 int code = p.waitFor();
                 setStatus("Server exited with code " + code + " (see " + logFile(ctx) + ")");
-            } catch (IOException | InterruptedException e) {
+                if (!stopping && !restartNow) health.exited(code);
+            } catch (IOException e) {
+                setStatus("Server failed to start: " + e);
+                if (!stopping) health.exited(-1);
+            } catch (InterruptedException e) {
                 setStatus("Server failed to start: " + e);
             }
             proc = null;
@@ -314,7 +355,7 @@ public final class OfflineServer {
     }
 
     /** A line of the launcher's own in the server log (which runtime runs, and why). */
-    private static void logLine(Context ctx, String text) {
+    static void logLine(Context ctx, String text) {
         Log.i(TAG, text);
         try (OutputStream o = new FileOutputStream(logFile(ctx), true)) {
             o.write((new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss,SSS", java.util.Locale.ROOT)
@@ -337,7 +378,7 @@ public final class OfflineServer {
     }
 
     /** A system property ("" if unset), read with getprop (android.os.SystemProperties is not public API). */
-    private static String systemProperty(String name) {
+    static String systemProperty(String name) {
         try {
             Process p = new ProcessBuilder("/system/bin/getprop", name).redirectErrorStream(true).start();
             String v = readAll(p.getInputStream()).trim();
@@ -364,7 +405,11 @@ public final class OfflineServer {
         ProcessBuilder pb = new ProcessBuilder(new File(libDir, r.executable).getPath(), "-m", "arcane_server");
         Map<String, String> env = pb.environment();
         env.put("PYTHONHOME", new File(root, "python").getPath());
-        env.put("PYTHONPATH", new File(root, "app/src").getPath());
+        runningServer = serverVersion(ctx);
+        // a downloaded release (its src/, content/ and proto/ together: the server finds them from its package),
+        // else the APK's own; the Python home and its libraries are the APK's either way
+        File src = updateInUse(ctx) ? new File(updateDir(ctx), runningServer + "/src") : new File(root, "app/src");
+        env.put("PYTHONPATH", src.getPath());
         env.put("PYTHONUNBUFFERED", "1");
         env.put("PYTHONDONTWRITEBYTECODE", "1");
         env.put("HOME", baseDir(ctx).getPath());
@@ -421,6 +466,18 @@ public final class OfflineServer {
     /** True if the server answers and runs at the chosen speed (not the old server of a pending speed restart). */
     public static boolean isReady(Context ctx) {
         return !restartNow && proc != null && runningAsChosen(ctx) && isUp();
+    }
+
+    /** True if the server's last process ended with an error and none has started since (ServerRuntime.Health). */
+    public static boolean startFailed() {
+        return health.failed();
+    }
+
+    /** Try again after startFailed: the watcher starts the server now instead of after its back-off. */
+    public static void retryNow() {
+        health.retry();
+        Thread w = watcherThread;
+        if (w != null && proc == null) w.interrupt();  // in its back-off: sleep() returns early, the loop starts it
     }
 
     /** True if the server answers on 127.0.0.1. */
@@ -495,6 +552,107 @@ public final class OfflineServer {
             return new String(buf, StandardCharsets.UTF_8);
         } catch (IOException e) {
             return "";
+        }
+    }
+
+    // --- the database as a file (the setup screen's Save database… / Restore database…) ------------------------------
+
+    static File database(Context ctx) {
+        return new File(baseDir(ctx), "arcane.sqlite3");
+    }
+
+    /** SQLite's backup API, with the APK's own Python (its sqlite3 module): a consistent copy whether or not the
+     *  server runs and whatever WAL a killed process left; written as one file (journal_mode DELETE). */
+    private static final String BACKUP_PY = "import sqlite3, sys\n"
+            + "s = sqlite3.connect(sys.argv[1]); d = sqlite3.connect(sys.argv[2])\n"
+            + "s.backup(d); d.execute('PRAGMA journal_mode=DELETE'); d.close(); s.close()\n";
+
+    /** Copy the server's database to `out` (BACKUP_PY); IOException with what Python said when it fails. */
+    static void backupDatabase(Context ctx, File out) throws IOException {
+        if (!database(ctx).isFile()) throw new IOException("there is no database yet: start the game once");
+        ensurePayload(ctx);
+        out.delete();
+        String forced = systemProperty(ServerRuntime.FORCE_PROPERTY);
+        List<ServerRuntime> order = runtime != null ? java.util.Collections.singletonList(runtime) : ServerRuntime.order(
+                ServerRuntime.parse(readAll(ctx.getAssets().open(ServerRuntime.RUNTIMES))), Build.SUPPORTED_ABIS, forced);
+        String said = "";
+        for (ServerRuntime r : order) {  // the device's runtime first; another only if that one cannot run here
+            ProcessBuilder pb = new ProcessBuilder(new File(ctx.getApplicationInfo().nativeLibraryDir, r.executable).getPath(),
+                    "-c", BACKUP_PY, database(ctx).getPath(), out.getPath());
+            pb.environment().put("PYTHONHOME", new File(new File(baseDir(ctx), "root"), "python").getPath());
+            pb.environment().put("PYTHONDONTWRITEBYTECODE", "1");
+            pb.directory(baseDir(ctx));
+            pb.redirectErrorStream(true);
+            Process p = pb.start();
+            said = readAll(p.getInputStream()).trim();
+            try {
+                if (p.waitFor() == 0 && out.isFile()) return;
+            } catch (InterruptedException e) {
+                throw new IOException("interrupted");
+            }
+            logLine(ctx, "database backup with runtime " + r + " failed: " + said);
+            out.delete();
+        }
+        throw new IOException(said.isEmpty() ? "the backup did not run" : said.substring(said.lastIndexOf('\n') + 1));
+    }
+
+    /**
+     * Make `restored` (a checked SQLite file in baseDir) the server's database: the server is stopped (and stays
+     * stopped until start / applySpeed), the old database's -wal and -shm go first (a WAL left over must never be
+     * applied to the new file), then `restored` is renamed over arcane.sqlite3.
+     */
+    static synchronized void replaceDatabase(Context ctx, File restored) throws IOException {
+        stopping = true;
+        Process p = proc;
+        if (p != null) {
+            p.destroy();  // SIGTERM: the server closes its database
+            // gone before anything is touched (it must not close the database after the files change); Process'
+            // waitFor(timeout) and isAlive need API 26
+            if (!exited(p, 15_000)) {
+                stopping = false;
+                throw new IOException("the server did not stop");
+            }
+        }
+        Thread w = watcher;
+        if (w != null) {
+            w.interrupt();  // out of a back-off sleep (the server process has already ended)
+            try {
+                w.join(15_000);
+            } catch (InterruptedException ignored) {
+            }
+            if (w.isAlive()) {
+                stopping = false;
+                throw new IOException("the server did not stop");
+            }
+        }
+        watcher = null;
+        proc = null;
+        File db = database(ctx);
+        for (String suffix : new String[] {"-wal", "-shm", "-journal"}) {
+            File f = new File(db.getPath() + suffix);
+            if (f.exists() && !f.delete()) {
+                stopping = false;
+                throw new IOException("cannot remove " + f.getName());
+            }
+        }
+        if (!restored.renameTo(db)) {
+            stopping = false;
+            throw new IOException("rename " + restored.getName() + " -> " + db.getName());
+        }
+        stopping = false;
+        logLine(ctx, "database restored");
+    }
+
+    /** True once `p` has ended, waiting up to `ms`. */
+    private static boolean exited(Process p, long ms) {
+        for (long waited = 0; ; waited += 100) {
+            try {
+                p.exitValue();
+                return true;
+            } catch (IllegalThreadStateException running) {
+                if (waited >= ms) return false;
+                sleep(100);
+            }
         }
     }
 

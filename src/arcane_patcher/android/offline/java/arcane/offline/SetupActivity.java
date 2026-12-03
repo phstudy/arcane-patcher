@@ -86,7 +86,7 @@ public class SetupActivity extends Activity {
         }
         return name;
     }
-    private static final int PICK_ZIP = 1, EXPORT_ACCOUNT = 2, IMPORT_ACCOUNT = 3;
+    private static final int PICK_ZIP = 1, EXPORT_ACCOUNT = 2, IMPORT_ACCOUNT = 3, SAVE_DATABASE = 4, RESTORE_DATABASE = 5;
     private static final int MAX_IMPORT_BYTES = 64 << 20;
     private static final String NEW = "new";
     static final String SETTINGS_ACTION = "arcane.offline.action.SETTINGS";
@@ -109,7 +109,7 @@ public class SetupActivity extends Activity {
     private String nowPlaying = "";  // first line of accountStatus; notices (export, import) go below it
     private ProgressBar progress;
     private Button pick, start;
-    private TextView exportButton, importButton;
+    private TextView exportButton, importButton, saveDbButton, restoreDbButton;
     private Spinner clubSpinner, playerSpinner;
     private LinearLayout accountBox;
     private boolean launched, starting;
@@ -333,7 +333,10 @@ public class SetupActivity extends Activity {
         back.setTextSize(15);
         back.setStateListAnimator(null);
         back.setBackground(touchable(null, shape(Color.WHITE, 24, 0, 0)));
-        back.setOnClickListener(v -> backToGame());
+        back.setOnClickListener(v -> {
+            if (settingsMode) backToGame();
+            else skipUpdate();  // outside settings mode it is "Not this time" while a server update downloads
+        });
         back.setVisibility(View.GONE);
         startBar = new LinearLayout(this);  // Start and Back, placed by arrange()
         startBar.setOrientation(LinearLayout.VERTICAL);
@@ -487,12 +490,12 @@ public class SetupActivity extends Activity {
         startBar.addView(back, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)));
     }
 
-    /** "build <versionCode>" of this install. */
+    /** "build <versionCode> · server <version>" of this install. */
     private String buildLabel() {
         try {
             android.content.pm.PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
             long code = android.os.Build.VERSION.SDK_INT >= 28 ? pi.getLongVersionCode() : pi.versionCode;
-            return "build " + code;
+            return "build " + code + " · server " + OfflineServer.serverVersion(this);
         } catch (android.content.pm.PackageManager.NameNotFoundException e) {
             return "";
         }
@@ -656,6 +659,7 @@ public class SetupActivity extends Activity {
             hint.setVisibility(View.VISIBLE);
             status.setTextColor(PARCHMENT);
             status.setText("Getting the arena ready…");
+            OfflineServer.retryNow();  // a server that ended with an error starts again now, not after its back-off
             OfflineServer.applySpeed(this);
             waitDeadline = System.currentTimeMillis() + WAIT_MS;
             poll();
@@ -735,6 +739,16 @@ public class SetupActivity extends Activity {
         importButton.setOnClickListener(v -> chooseImportFile());
         buttons.addView(exportButton);
         buttons.addView(importButton);
+        // the whole database (every account and all progress): not through the server, so it works without one
+        LinearLayout dbButtons = new LinearLayout(this);
+        dbButtons.setGravity(Gravity.END);
+        saveDbButton = quietButton("Save database…");
+        saveDbButton.setOnClickListener(v -> chooseDatabaseSaveFile());
+        restoreDbButton = quietButton("Restore database…");
+        restoreDbButton.setOnClickListener(v -> chooseDatabaseRestoreFile());
+        restoreDbButton.setVisibility(settingsMode ? View.GONE : View.VISIBLE);  // not under a running game
+        dbButtons.addView(saveDbButton);
+        dbButtons.addView(restoreDbButton);
         accountBox.addView(accountHeader);
         accountBox.addView(accountStatus);
         accountBox.addView(label("Club"));
@@ -743,6 +757,8 @@ public class SetupActivity extends Activity {
         accountBox.addView(playerLabel);
         accountBox.addView(playerSpinner, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52)));
         accountBox.addView(buttons, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
+        accountBox.addView(dbButtons, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT));
         setAccountControlsEnabled(false);
     }
@@ -865,7 +881,7 @@ public class SetupActivity extends Activity {
         } else {
             status.setVisibility(View.GONE);
             accountStatus.setText("Loading the players…");
-            OfflineServer.applySpeed(this);  // up while the player chooses; restarted if another speed is picked
+            checkForUpdate();  // then the server starts, up while the player chooses; restarted for another speed
         }
         loadAccounts(null, null);
     }
@@ -1062,6 +1078,304 @@ public class SetupActivity extends Activity {
         return m instanceof Member ? (Member) m : null;
     }
 
+    // --- server update ----------------------------------------------------------------------------------------------
+    //
+    // When this screen opens (not in settings mode), before the server starts: the latest arcane-server release's
+    // update file, read within ServerUpdate.CHECK_MS. No network, no newer server, or one this app is too old for:
+    // the server starts as before (too old: a line says so). A newer one: it downloads here, and Start waits for it
+    // (or Not this time: this start keeps the server there is); checked against the update file, it is the server
+    // from this start on. All of it is the launcher's own code: a server that fails to start never stops the next
+    // check from bringing its fix.
+
+    private enum Update { IDLE, CHECKING, DOWNLOADING, DONE }
+
+    private Update update = Update.IDLE;
+    private volatile boolean updateCancelled;
+    private static final long DOWNLOAD_MS = 5 * 60_000;
+
+    /** The build's tier (arcane_build.json: "standard" for the published builds), "" if unknown. */
+    private String buildTier() {
+        try (InputStream in = getAssets().open("arcane_build.json")) {
+            return new JSONObject(OfflineServer.readAll(in)).optString("tier");
+        } catch (IOException | JSONException e) {
+            return "";
+        }
+    }
+
+    /** The patch file version this APK was built with (arcane_build.json), "0" if unknown. */
+    private String appVersion() {
+        try (InputStream in = getAssets().open("arcane_build.json")) {
+            String v = new JSONObject(OfflineServer.readAll(in)).getJSONObject("patch_file").optString("version");
+            return ServerUpdate.isVersion(v) ? v : "0";
+        } catch (IOException | JSONException e) {
+            return "0";
+        }
+    }
+
+    private void checkForUpdate() {
+        update = Update.CHECKING;
+        updateCancelled = false;
+        status.setVisibility(View.VISIBLE);
+        status.setTextColor(PARCHMENT);
+        status.setText("Checking for a server update…");
+        final android.content.Context app = getApplicationContext();
+        new Thread(() -> {
+            String base = ServerUpdate.base(buildTier(), OfflineServer.systemProperty(ServerUpdate.BASE_PROPERTY));
+            if (!base.equals(ServerUpdate.RELEASES)) OfflineServer.logLine(app, "update check: debug base " + base);
+            ServerUpdate.Manifest m = null;
+            String error = null;
+            try {
+                m = ServerUpdate.check(opener(base), base);
+            } catch (IOException | RuntimeException e) {
+                error = e.toString();
+            }
+            OfflineServer.logLine(app, "update check: " + (m != null ? "latest server " + m.version + " (app at least "
+                    + m.minApp + ")" : error));
+            final ServerUpdate.Manifest found = m;
+            ui.post(() -> onUpdateChecked(base, found));
+        }, "arcane-offline-update").start();
+        ui.postDelayed(() -> {  // a lookup or connection the timeouts do not cover: no network, as far as we wait
+            if (update != Update.CHECKING || isFinishing()) return;
+            OfflineServer.logLine(app, "update check: no answer in " + ServerUpdate.CHECK_MS + " ms");
+            finishUpdate(null);
+        }, ServerUpdate.CHECK_MS + 250);
+    }
+
+    private static ServerUpdate.Opener opener(String base) {
+        return u -> (java.net.HttpURLConnection) arcane.netguard.NetGuard.openOutside(u,
+                x -> ServerUpdate.allowedHop(x, base) || ServerUpdate.allowedStart(x, base));
+    }
+
+    private void onUpdateChecked(String base, ServerUpdate.Manifest m) {
+        if (update != Update.CHECKING || updateCancelled || isFinishing()) return;
+        String inUse = OfflineServer.serverVersion(this);
+        ServerUpdate.Action action = m == null ? ServerUpdate.Action.NONE : ServerUpdate.decide(m, inUse, appVersion());
+        if (action == ServerUpdate.Action.DOWNLOAD) {
+            download(base, m, inUse);
+        } else if (action == ServerUpdate.Action.NEEDS_NEWER_APP) {
+            finishUpdate("Server " + m.version + " needs a newer app (built with arcane-patcher " + m.minApp
+                    + " or later). Rebuild it with the current arcane-patcher to get it.");
+        } else {
+            finishUpdate(null);
+        }
+    }
+
+    private void download(String base, ServerUpdate.Manifest m, String inUse) {
+        update = Update.DOWNLOADING;
+        final String head = "Server update " + inUse + " → " + m.version + " ("
+                + String.format(java.util.Locale.ROOT, "%.1f", m.size / 1048576.0) + " MB)";
+        status.setText(head + "\nDownloading…");
+        progress.setProgress(0);
+        progress.setVisibility(View.VISIBLE);
+        start.setEnabled(false);
+        back.setText("Not this time");
+        back.setEnabled(true);
+        back.setVisibility(View.VISIBLE);
+        final android.content.Context app = getApplicationContext();
+        new Thread(() -> {
+            String error = null;
+            boolean mismatch = false;
+            try {
+                ServerUpdate.download(opener(base), base, m, OfflineServer.updateDir(app), DOWNLOAD_MS, (done, total) -> {
+                    if (updateCancelled) throw new IOException("cancelled");
+                    ui.post(() -> {
+                        progress.setProgress((int) (done * 1000 / m.size));
+                        status.setText(head + (done >= m.size ? "\nChecking the file…"
+                                : "\nDownloading… " + done * 100 / m.size + "%"));
+                    });
+                });
+            } catch (ServerUpdate.Mismatch e) {
+                error = e.getMessage();
+                mismatch = true;
+            } catch (IOException | RuntimeException e) {
+                error = e.toString();
+            }
+            OfflineServer.logLine(app, "update " + m.version + ": " + (error == null ? "installed" : error));
+            final String e = error;
+            final boolean bad = mismatch;
+            ui.post(() -> {
+                if (updateCancelled || isFinishing()) return;
+                if (e == null) {
+                    build.setText(buildLabel());
+                    finishUpdate(null);
+                    status.setVisibility(View.VISIBLE);
+                    status.setText("Server " + m.version + " is ready.");
+                } else if (bad) {
+                    finishUpdate("The server update didn't match its published checksum and was deleted. Playing with "
+                            + "server " + inUse + ".");
+                } else {
+                    finishUpdate("The server update couldn't be downloaded. Playing with server " + inUse + ".");
+                }
+            });
+        }, "arcane-offline-download").start();
+    }
+
+    /** Not this time: the download stops (its file is removed) and this start keeps the server there is. */
+    private void skipUpdate() {
+        if (update != Update.DOWNLOADING) return;
+        updateCancelled = true;
+        OfflineServer.logLine(this, "update: not this time");
+        finishUpdate(null);
+    }
+
+    /** The check is over: `problem` (if any) in the status line, Start back, the server starts. */
+    private void finishUpdate(String problem) {
+        update = Update.DONE;
+        progress.setVisibility(View.GONE);
+        back.setVisibility(View.GONE);
+        if (!starting) start.setEnabled(true);
+        if (problem != null) {
+            status.setVisibility(View.VISIBLE);
+            status.setTextColor(ROSE);
+            status.setText(problem);
+        } else {
+            status.setVisibility(View.GONE);
+        }
+        OfflineServer.applySpeed(this);
+    }
+
+    // --- the database as a file ------------------------------------------------------------------------------------
+    //
+    // Save database…: every account and all progress, as one SQLite file (OfflineServer.backupDatabase: SQLite's backup
+    // API, so it is consistent with the server running or not). Restore database…: such a file replaces them all, after
+    // the player confirms; a file that is not a sound database of this server is refused and nothing changes.
+
+    private void chooseDatabaseSaveFile() {
+        Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("application/vnd.sqlite3");
+        String day = new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT).format(new java.util.Date());
+        intent.putExtra(Intent.EXTRA_TITLE, "arcane-offline-" + day + "-server-" + OfflineServer.serverVersion(this)
+                + ".sqlite3");
+        startActivityForResult(intent, SAVE_DATABASE);
+    }
+
+    private void setDatabaseButtonsEnabled(boolean on) {
+        saveDbButton.setEnabled(on);
+        restoreDbButton.setEnabled(on);
+    }
+
+    private void saveDatabase(Uri uri) {
+        notice("Saving the database…");
+        setDatabaseButtonsEnabled(false);
+        final android.content.Context app = getApplicationContext();
+        new Thread(() -> {
+            String msg;
+            java.io.File tmp = new java.io.File(getCacheDir(), "database-save.sqlite3");
+            try {
+                OfflineServer.backupDatabase(app, tmp);
+                try (InputStream in = new java.io.FileInputStream(tmp);
+                     OutputStream o = getContentResolver().openOutputStream(uri, "wt")) {
+                    if (o == null) throw new IOException("cannot write " + uri);
+                    byte[] buf = new byte[1 << 16];
+                    int n;
+                    while ((n = in.read(buf)) > 0) o.write(buf, 0, n);
+                }
+                msg = "Saved every account and all progress to " + displayName(uri) + ".";
+            } catch (IOException | RuntimeException e) {
+                android.util.Log.w(OfflineServer.TAG, "database save failed", e);
+                msg = "The database couldn't be saved (" + e.getMessage() + "). Choose another place and try again.";
+            } finally {
+                tmp.delete();
+            }
+            final String m = msg;
+            ui.post(() -> {
+                setDatabaseButtonsEnabled(true);
+                notice(m);
+            });
+        }, "arcane-offline-save-db").start();
+    }
+
+    private void chooseDatabaseRestoreFile() {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("*/*");  // providers rarely know a type for .sqlite3
+        startActivityForResult(intent, RESTORE_DATABASE);
+    }
+
+    private void confirmRestore(final Uri uri) {
+        new AlertDialog.Builder(this)
+                .setTitle("Restore " + displayName(uri) + "?")
+                .setMessage("It replaces every account and all progress on this device with the file's. Save database… "
+                        + "first to keep a copy of what is here now.")
+                .setPositiveButton("Restore", (d, w) -> restoreDatabase(uri))
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
+    private void restoreDatabase(Uri uri) {
+        notice("Restoring the database…");
+        setDatabaseButtonsEnabled(false);
+        setAccountControlsEnabled(false);
+        start.setEnabled(false);
+        final android.content.Context app = getApplicationContext();
+        final String name = displayName(uri);
+        new Thread(() -> {
+            String msg;
+            boolean replaced = false;
+            java.io.File tmp = new java.io.File(OfflineServer.baseDir(app), "arcane.sqlite3.restore");
+            try {
+                tmp.getParentFile().mkdirs();
+                try (InputStream in = getContentResolver().openInputStream(uri);
+                     OutputStream o = new java.io.FileOutputStream(tmp)) {
+                    if (in == null) throw new IOException("cannot read " + uri);
+                    byte[] buf = new byte[1 << 16];
+                    int n;
+                    while ((n = in.read(buf)) > 0) o.write(buf, 0, n);
+                }
+                String problem = databaseProblem(tmp);
+                if (problem != null) {
+                    msg = name + " isn't a database of this game (" + problem + "). Nothing was changed.";
+                } else {
+                    OfflineServer.replaceDatabase(app, tmp);
+                    replaced = true;
+                    msg = "Restored every account and all progress from " + name + ".";
+                }
+            } catch (IOException | RuntimeException e) {
+                android.util.Log.w(OfflineServer.TAG, "database restore failed", e);
+                msg = "The database couldn't be restored (" + e.getMessage() + "). Nothing was changed.";
+            } finally {
+                tmp.delete();
+                for (String suffix : new String[] {"-wal", "-shm", "-journal"}) new java.io.File(tmp.getPath() + suffix).delete();
+            }
+            final String m = msg;
+            final boolean done = replaced;
+            ui.post(() -> {
+                setDatabaseButtonsEnabled(true);
+                if (!starting && update != Update.DOWNLOADING) start.setEnabled(true);
+                if (done) {
+                    OfflineServer.applySpeed(this);  // the server again, on the restored database
+                    loadAccounts(null, m);
+                } else {
+                    setAccountControlsEnabled(listed);
+                    notice(m);
+                }
+            });
+        }, "arcane-offline-restore-db").start();
+    }
+
+    /** Why `f` is no sound database of this server (null: it is one): it opens, passes SQLite's integrity check
+     *  and has the server's account tables (db.py). Checked on the copy, before anything is replaced. */
+    static String databaseProblem(java.io.File f) {
+        try (android.database.sqlite.SQLiteDatabase db = android.database.sqlite.SQLiteDatabase.openDatabase(
+                f.getPath(), null, android.database.sqlite.SQLiteDatabase.OPEN_READWRITE)) {
+            try (Cursor c = db.rawQuery("PRAGMA integrity_check", null)) {
+                if (!c.moveToFirst() || !"ok".equals(c.getString(0))) {
+                    return "damaged: " + (c.getCount() > 0 ? c.getString(0) : "no answer");
+                }
+            }
+            for (String table : new String[] {"account", "player_state"}) {
+                try (Cursor c = db.rawQuery("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",
+                        new String[] {table})) {
+                    if (!c.moveToFirst()) return "no " + table + " table";
+                }
+            }
+            return null;
+        } catch (RuntimeException e) {  // SQLiteException: not a database, or unreadable
+            return "not a SQLite database";
+        }
+    }
+
     // --- export / import ------------------------------------------------------------------------------------------
 
     private void chooseExportFile() {
@@ -1255,6 +1569,8 @@ public class SetupActivity extends Activity {
         if (requestCode == PICK_ZIP) importZip(data.getData());
         else if (requestCode == EXPORT_ACCOUNT) export(data.getData());
         else if (requestCode == IMPORT_ACCOUNT) importAccount(data.getData(), null, null, null);
+        else if (requestCode == SAVE_DATABASE) saveDatabase(data.getData());
+        else if (requestCode == RESTORE_DATABASE) confirmRestore(data.getData());
     }
 
     private void showImporting() {
@@ -1295,6 +1611,12 @@ public class SetupActivity extends Activity {
 
     private void onStartPressed() {
         if (starting) return;
+        if (update == Update.CHECKING) {  // the player does not wait for the check: play with the server there is
+            OfflineServer.logLine(this, "update check: skipped (Start)");
+            update = Update.DONE;
+            status.setVisibility(View.GONE);
+            OfflineServer.applySpeed(this);  // (a player switch below waits for it)
+        }
         int speed = selectedSpeed;
         final String choice = listed ? chosenId() : currentId;
         if (settingsMode) {
@@ -1375,11 +1697,15 @@ public class SetupActivity extends Activity {
                     launchGame();
                 } else if (isFinishing()) {
                     return;
-                } else if (System.currentTimeMillis() > waitDeadline) {
-                    // details stay in logcat / server.log (OfflineServer logs every status)
-                    android.util.Log.w(OfflineServer.TAG, "game not ready after " + WAIT_MS / 1000 + " s: " + OfflineServer.status());
+                } else if (OfflineServer.startFailed() || System.currentTimeMillis() > waitDeadline) {
+                    // at once when the server's process ended with an error; else after WAIT_MS (a server that runs
+                    // but does not answer). Details stay in logcat / server.log (OfflineServer logs every status)
+                    android.util.Log.w(OfflineServer.TAG, "game not ready: " + OfflineServer.status());
                     status.setTextColor(ROSE);
-                    status.setText("The game couldn't get ready. Try again, or restart the app if it keeps happening.");
+                    status.setText(OfflineServer.updateInUse(this)
+                            ? "Server " + OfflineServer.serverVersion(this) + " couldn't start. A fixed version is checked "
+                              + "for every time you open this screen."
+                            : "The game couldn't get ready. Try again, or restart the app if it keeps happening.");
                     loading.setVisibility(View.GONE);
                     hint.setVisibility(View.GONE);
                     retry.setVisibility(View.VISIBLE);

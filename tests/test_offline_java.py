@@ -73,3 +73,17 @@ def test_when_no_runtime_starts_the_first_one_is_kept(classes):
     out = run(classes, "start", TABLE, "exit:2:syntax error", "exit:127:arcanepython: cannot load x")
     assert out[-2:] == ["no server runtime started; arm64 is retried", "runtime arm64"]
     assert len([line for line in out if "failed to start" in line]) == 2  # each tried once
+
+
+@pytest.mark.parametrize("events, failed", [
+    ("", "no"),  # nothing started yet: keep waiting
+    ("started", "no"),  # running: waiting for it to answer
+    ("started exit:1", "yes"),  # it ended with an error: say so now, not after the loading screen's time-out
+    ("started exit:1 started", "no"),  # started again (the watcher's next try, or Try again)
+    ("started exit:0", "no"),  # it stopped cleanly (a stop the launcher asked for)
+    ("started exit:1 retry", "no"),  # Try again: waiting for the next start
+])
+def test_a_server_that_ended_with_an_error_fails_the_wait_at_once(classes, events, failed):
+    """The loading screen waited its whole time-out (4 minutes) for a server whose process had ended at once
+    (a server release that cannot start): the launcher now knows the process ended with an error."""
+    assert run(classes, "health", *events.split())[-1] == f"failed {failed}"

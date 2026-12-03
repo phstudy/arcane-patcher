@@ -42,7 +42,8 @@ import java.util.concurrent.ConcurrentHashMap;
  * services modules loaded into the process).
  *
  * Allowed: loopback (the offline variant's server, the multiplayer variant's proxy) and the game server the player
- * chose (setServer, the multiplayer variant).
+ * chose (setServer, the multiplayer variant). The offline launcher's own server update (openOutside) is the one
+ * connection to other hosts (GitHub's, ServerUpdate.allowedHop); the game's code never gets that.
  */
 public final class NetGuard {
     static final String TAG = "ArcaneNet";
@@ -146,9 +147,26 @@ public final class NetGuard {
      * The platform handlers are taken from URLs made before the factory is set: a URL made with a context URL of the
      * same protocol uses the context's handler (java.net.URL(URL, String)).
      */
+    /** The platform's handlers (URLs made before the factory was set); null until installUrlHandlers. */
+    private static volatile URL platformHttp, platformHttps;
+
+    /**
+     * A connection to `u` for the offline launcher's server update only: refused unless `allowed` takes it
+     * (ServerUpdate.allowedHop: https to github.com or *.githubusercontent.com), opened with the platform's handler,
+     * past the process-wide check. The caller follows redirects itself, through here, so every hop is checked.
+     */
+    public static URLConnection openOutside(URL u, java.util.function.Predicate<URL> allowed) throws IOException {
+        String scheme = u.getProtocol();
+        if (!Hosts.networkScheme(scheme) || !allowed.test(u)) throw refused(u.getHost(), "update");
+        URL platform = "https".equals(scheme) ? platformHttps : "http".equals(scheme) ? platformHttp : null;
+        return platform != null ? new URL(platform, u.toExternalForm()).openConnection() : u.openConnection();
+    }
+
     static void installUrlHandlers() throws IOException {
         final URL http = new URL("http://localhost/");
         final URL https = new URL("https://localhost/");
+        platformHttp = http;
+        platformHttps = https;
         URL.setURLStreamHandlerFactory(protocol -> {
             final URL platform = "http".equals(protocol) ? http : "https".equals(protocol) ? https : null;
             if (platform == null) return null;  // other protocols: the platform's handler
