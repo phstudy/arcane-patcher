@@ -118,6 +118,7 @@ class Product:
     key: str
     title: str
     what: str
+    short: str = ""  # one or two sentences for a small screen (the Android app), the lines below behind "More"
     who: str = ""
     size: str = ""
     after_install: str = ""
@@ -130,14 +131,20 @@ class Product:
                                     ("Also needed", self.needs)) if v]
 
 
-def _sha256_line() -> str:
+PLATFORMS = ("desktop", "android")  # the desktop program, the Android app (android_app/)
+ISSUES = "https://github.com/phstudy/arcane-patcher/issues"
+# the Android app's start screen, next to its version (android_app/build.py: assets/products.json)
+ANDROID_EXPERIMENTAL = ("Experimental: the Android app has been checked on an emulator only, not yet on a phone. If "
+                        f"something goes wrong on your phone, please report it: {ISSUES}")
+
+
+def _sha256_line(platform: str) -> str:
     from arcane_patcher import published
 
-    return ("published with each release: compare it, or run `arcane-patcher verify` on the APK (built from the "
-            f"reference game APK and {published.REFERENCE_WORDS[published.REFERENCE_LANGUAGES]})")
-
-
-SHA256_PUBLISHED = _sha256_line()
+    check = ("the app compares it after building" if platform == "android" else
+             "compare it, or run `arcane-patcher verify` on the APK")
+    return (f"published with each release: {check} (built from the reference game APK and "
+            f"{published.REFERENCE_WORDS[published.REFERENCE_LANGUAGES]})")
 
 
 def server_release() -> tuple[str, str]:
@@ -150,24 +157,30 @@ def server_release() -> tuple[str, str]:
     return lock.version, page
 
 
-def products() -> list[Product]:
+def products(platform: str = "desktop") -> list[Product]:
+    """The products as `platform` (PLATFORMS) describes them: only the sha256 line differs (the app has no command
+    line; it checks the build itself)."""
     version, page = server_release()
+    sha256 = _sha256_line(platform)
     return [
         Product("offline", "Offline",
                 "the game with its server inside, on your phone: no network and no server to run",
+                short="The game with its server inside, on your phone: play alone, no network and no server needed.",
                 who="playing alone",
                 size="about 1.9 GB (the game and its content set in one APK)",
                 after_install="open Offline, pick the game speed and an account (or a new player) and play; accounts "
                               "can be exported and imported on that screen",
-                sha256=SHA256_PUBLISHED,
+                sha256=sha256,
                 needs="nothing to download: the server is already inside the APK"),
         Product("multi", "Multiplayer",
                 "the game playing on a game server you choose, yours or someone else's",
+                short="The game playing on a game server you choose, yours or a friend's; the server's address is "
+                      "entered on the phone.",
                 who="sharing a server with friends, or joining someone's server",
                 size="about 1.9 GB (the game and its content set in one APK)",
                 after_install="open Multiplayer and enter the server's address (or scan the QR code of its join page); "
                               "the address is entered on the phone, so one APK works with any server",
-                sha256=SHA256_PUBLISHED,
+                sha256=sha256,
                 needs=f"a game server running Arcane Server {version} (or a later release for the same game version), "
                       f"with its battle server: {page}; a server of another game version is refused with a "
                       "message"),
@@ -213,10 +226,10 @@ def check() -> list[str]:
             problems.append(f"field {f.key}: a standard field needs its detail (which file, where, what if wrong)")
         if f.kind == "secret" and not f.env:
             problems.append(f"field {f.key}: a secret needs its environment variable")
-    for p in products():
-        if p.key != "advanced" and len(p.lines()) != 6:
-            problems.append(f"product {p.key}: a standard product says what, for whom, size, after installing, "
-                            "sha256 and what else is needed")
+    for p in (p for platform in PLATFORMS for p in products(platform)):
+        if p.key != "advanced" and (len(p.lines()) != 6 or not p.short.strip()):
+            problems.append(f"product {p.key}: a standard product says what (and in short), for whom, size, after "
+                            "installing, sha256 and what else is needed")
         if not p.what.strip():
             problems.append(f"product {p.key}: no description")
     return problems

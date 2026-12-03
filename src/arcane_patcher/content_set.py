@@ -41,6 +41,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import BinaryIO
 
+from arcane_patcher import infile
 from arcane_patcher.patch import PatchError
 
 CONTENT_ROOT = "assets/arcane_content/"
@@ -84,10 +85,13 @@ class ContentSet:
         self._loc_ok: dict[str, bool] = {}
         self.prefix = f"content/{client}/"
         self._zip: zipfile.ZipFile | None = None
-        if self.path.is_file():
+        self._file = None
+        if infile.is_file(self.path):
+            self._file = infile.open_input(self.path)
             try:
-                self._zip = zipfile.ZipFile(self.path)
+                self._zip = zipfile.ZipFile(self._file)
             except zipfile.BadZipFile:
+                self._file.close()
                 raise PatchError(f"--content {self.path}: not a zip file") from None
             self._entries = {i.filename[len(self.prefix):]: i for i in self._zip.infolist()
                              if i.filename.startswith(self.prefix) and not i.is_dir()}
@@ -108,6 +112,8 @@ class ContentSet:
     def close(self) -> None:
         if self._zip is not None:
             self._zip.close()
+        if self._file is not None:
+            self._file.close()
 
     def __enter__(self) -> ContentSet:
         return self

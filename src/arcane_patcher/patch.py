@@ -57,7 +57,7 @@ from pathlib import Path
 from typing import Literal
 from urllib.parse import urlsplit
 
-from arcane_patcher import apksign
+from arcane_patcher import apksign, infile
 from arcane_patcher.signing import DEBUG_ALIAS, Signer, key_from_env
 
 
@@ -234,11 +234,13 @@ def repack(src: Path, dst: Path, signer, tmp: Path, patch: bool, server: str, lo
     extra = dict(extra or {})
     replaced = set(content.apk_names()) if content is not None else set()
     dst.parent.mkdir(parents=True, exist_ok=True)
-    with open(src, "rb") as raw, zipfile.ZipFile(src) as zin, open(dst, "w+b") as out:
+    with infile.open_input(src) as raw, infile.zip_input(src) as zin, open(dst, "w+b") as out:
         w = apksign.ZipWriter(out)
         for e in apksign.read_entries(raw)[0]:
             name = e.name
-            if SIGNATURE_FILE.fullmatch(name) or name.startswith(drop) or name in replaced:
+            # what signing leaves out is left out here already: the APK is then signed in place, without a copy
+            if SIGNATURE_FILE.fullmatch(name) or apksign.dropped_by_signing(name) or name.startswith(drop) or \
+                    name in replaced:
                 continue
             data = None
             if name in extra:
@@ -276,7 +278,7 @@ def manifest_text(apk: Path) -> tuple[str, bytes]:
     """(the APK's AndroidManifest.xml as text, its resources.arsc): axml.decode, app references by name."""
     from arcane_patcher import axml
 
-    with zipfile.ZipFile(apk) as z:
+    with infile.zip_input(apk) as z:
         mf, arsc = z.read("AndroidManifest.xml"), z.read("resources.arsc")
     try:
         return axml.decode(mf, arsc), arsc
@@ -660,7 +662,7 @@ def check_first_provider(text: str) -> None:
 
 
 def next_dex_name(apk: Path) -> str:
-    with zipfile.ZipFile(apk) as z:
+    with infile.zip_input(apk) as z:
         names = set(z.namelist())
     i = 2
     while f"classes{i}.dex" in names:
@@ -702,7 +704,7 @@ def dex_entries(base_apk: Path, plan: Plan, rules: dict) -> dict[str, bytes]:
 
     out: dict[str, bytes] = {}
     code: dict[str, list[tuple[str, dict]]] = {}
-    with zipfile.ZipFile(base_apk) as z:
+    with infile.zip_input(base_apk) as z:
         originals = {}
         for name in plan.dex:
             rule = rules["dex"][name]
@@ -819,10 +821,10 @@ class Inputs:
 
 
 def read_inputs(apk: Path) -> Inputs:
-    if not apk.is_file():
+    if not infile.is_file(apk):
         raise PatchError(f"{apk}: not found")
     try:
-        with zipfile.ZipFile(apk) as z:
+        with infile.zip_input(apk) as z:
             members = [n for n in z.namelist() if n.endswith(".apk") and "/" not in n]
             names = set(z.namelist())
     except zipfile.BadZipFile:
@@ -836,7 +838,7 @@ def read_inputs(apk: Path) -> Inputs:
 
 def read_game_lib(inputs: Inputs) -> bytes | None:
     """The arm64 game library of the input (the single APK, or the bundle split that holds it)."""
-    with zipfile.ZipFile(inputs.apk) as z:
+    with infile.zip_input(inputs.apk) as z:
         if not inputs.bundle:
             return z.read(GAME_LIB) if GAME_LIB in z.namelist() else None
         for m in sorted(inputs.members):
@@ -879,7 +881,7 @@ def check_inputs(inputs: Inputs, plan: Plan, rules: dict) -> None:
                                                                  *rules[section][k].get("code", {}))})
     if not names:
         return
-    with zipfile.ZipFile(inputs.apk) as z:
+    with infile.zip_input(inputs.apk) as z:
         if inputs.bundle:
             with z.open("base.apk") as f, zipfile.ZipFile(f) as base:
                 files = {n: base.read(n) for n in names}
@@ -898,7 +900,7 @@ def check_inputs(inputs: Inputs, plan: Plan, rules: dict) -> None:
 def asset_entries(base_apk: Path, plan: Plan, rules: dict) -> dict[str, bytes]:
     """{entry: bytes} of the base APK's entries the asset rule sets of `plan` change (byte edits)."""
     out: dict[str, bytes] = {}
-    with zipfile.ZipFile(base_apk) as z:
+    with infile.zip_input(base_apk) as z:
         for name in plan.assets:
             rule = rules["assets"][name]
             for entry, edits in sorted(rule["files"].items()):
@@ -948,7 +950,7 @@ def customize(tmp: Path, base_apk: Path, splits: dict[str, Path], spec: VariantS
                                                                 spec.min_sdk if spec.raise_min_sdk else None)
     if package != old:
         print(f"package {old} -> {package}")
-        with zipfile.ZipFile(base_apk) as z:
+        with infile.zip_input(base_apk) as z:
             extra["base.apk"]["resources.arsc"] = arsc_rename_package(z.read("resources.arsc"), old, package)
         for name, path in splits.items():
             with zipfile.ZipFile(path) as z:
@@ -964,7 +966,7 @@ def server_asset(server: str) -> bytes:
 
 def input_package(inputs: Inputs) -> str:
     """The input's package name, from the binary manifest of the single / base APK."""
-    with zipfile.ZipFile(inputs.apk) as z:
+    with infile.zip_input(inputs.apk) as z:
         if inputs.bundle:
             with z.open("base.apk") as f, zipfile.ZipFile(f) as base:
                 mf = base.read("AndroidManifest.xml")
@@ -1037,7 +1039,7 @@ def build_info(*, standard: bool, variant: str, pf, input_sha256: str, content_s
 
 def file_sha256(path: Path) -> str:
     h = hashlib.sha256()
-    with open(path, "rb") as f:
+    with infile.open_input(path) as f:
         for block in iter(lambda: f.read(1 << 20), b""):
             h.update(block)
     return h.hexdigest()
@@ -1114,8 +1116,8 @@ def patch(apk: Path, out: Path, variant: Variant, keystore: Path | None = None, 
             raise PatchError(f"patch file {pf.version}: its launcher cannot read the content set from the APK; get "
                              "the current patch file")
         cs = content_set.open_checked(Path(content), pf.content)
-        with zipfile.ZipFile(apk) as z:
-            problem = content_set.too_large(apk.stat().st_size, len(z.infolist()), cs)
+        with infile.zip_input(apk) as z:
+            problem = content_set.too_large(infile.size(apk), len(z.infolist()), cs)
         if problem:
             cs.close()
             raise PatchError(problem)
@@ -1157,7 +1159,7 @@ def patch(apk: Path, out: Path, variant: Variant, keystore: Path | None = None, 
             if spec.kind == "offline":
                 members = ["base.apk", EMBED_ABI_SPLIT]  # the game runs as arm64; the server runtimes go in its split
             src = tmp / "in"
-            with zipfile.ZipFile(apk) as z:
+            with infile.zip_input(apk) as z:
                 z.extractall(src, members)
             extra = customize(tmp, src / "base.apk", {n: src / n for n in members if n != "base.apk"}, spec,
                               server, pkg, label, plan, rules, server_src, pf, cs is not None)
@@ -1191,6 +1193,6 @@ def _base_apk(inputs: Inputs, tmp: Path) -> Path:
         return inputs.apk
     dst = tmp / "base-check" / "base.apk"
     if not dst.exists():
-        with zipfile.ZipFile(inputs.apk) as z:
+        with infile.zip_input(inputs.apk) as z:
             z.extract("base.apk", dst.parent)
     return dst

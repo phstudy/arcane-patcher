@@ -1,6 +1,7 @@
 """apksign.py: zip alignment, v1 + v2 signing and keystores in pure Python. The SDK's zipalign / apksigner and the
 JDK's keytool, when installed, cross-check the results; the pure-Python checks always run."""
 
+import io
 import os
 import re
 import shutil
@@ -286,3 +287,39 @@ def test_real_apk_signs(tmp_path, rsa_key):
     if ZIPALIGN:
         r = subprocess.run([str(ZIPALIGN), "-c", "-p", "4", str(apk)], capture_output=True, text=True, encoding="utf-8")
         assert r.returncode == 0, r.stdout
+
+
+def _written_apk(path: Path) -> Path:
+    """An APK as a build writes it (ZipWriter: new, copied and streamed entries, then the central directory)."""
+    src = path.with_suffix(".aligned")
+    apksign.zipalign(_make_apk(path.with_suffix(".src")), src)
+    with open(src, "rb") as f, open(path, "wb") as out:
+        w = apksign.ZipWriter(out)
+        for e in apksign.read_entries(f)[0]:
+            if not e.name.startswith(("META-INF/OLD", "META-INF/MANIFEST", "stamp-cert")):
+                w.copy(f, e)
+        w.add("assets/new.txt", b"new entry " * 50)
+        w.add("lib/arm64-v8a/libnew.so", b"\x7fELF" + bytes(5000), stored=True)
+        blob = bytes(range(256)) * 300
+        w.add_stream("assets/big.bin", len(blob), io.BytesIO(blob))
+        w.finish()
+    return path
+
+
+@pytest.mark.parametrize("which", ["rsa_key", "ec_key"])
+def test_sign_in_place_is_the_copy(tmp_path, request, monkeypatch, which):
+    """A build's APK is signed without a second copy, to the same bytes the copy gives."""
+    key = request.getfixturevalue(which)
+    a = _written_apk(tmp_path / "a.apk")
+    b = tmp_path / "b.apk"
+    shutil.copyfile(a, b)
+    seen = []
+    real = apksign._unchanged_layout
+    monkeypatch.setattr(apksign, "_unchanged_layout", lambda *args: seen.append(r := real(*args)) or r)
+    apksign.sign_apk(a, key, 24)
+    assert seen[0] is not None, "a ZipWriter APK is signed in place"
+    monkeypatch.setattr(apksign, "_unchanged_layout", lambda *args: None)
+    apksign.sign_apk(b, key, 24)
+    assert a.read_bytes() == b.read_bytes()
+    assert not list(tmp_path.glob("*.signing"))
+    apksign.verify_v2(a)

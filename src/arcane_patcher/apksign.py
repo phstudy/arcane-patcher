@@ -658,6 +658,12 @@ def _algorithm_id(key: PrivateKey) -> int:
 _V1_SIGNATURE_FILE = re.compile(r"META-INF/(MANIFEST\.MF|[^/]+\.(SF|RSA|EC|[D]SA)|SIG-[^/]*)", re.IGNORECASE)
 
 
+def dropped_by_signing(name: str) -> bool:
+    """An entry sign_apk leaves out (an old v1 signature, a source stamp): a writer that leaves it out as well lets
+    sign_apk sign its APK in place (_unchanged_layout)."""
+    return _is_v1_signature_file(name) or name == _SOURCE_STAMP_ENTRY
+
+
 def _is_v1_signature_file(name: str) -> bool:
     """Files of a v1 signature (as apksigner): META-INF/MANIFEST.MF, *.SF, signature blocks, SIG-*."""
     return _V1_SIGNATURE_FILE.fullmatch(name) is not None
@@ -783,10 +789,21 @@ def _v2_block(key: SigningKey, digest: bytes) -> bytes:
 
 def sign_apk(apk: Path, key: SigningKey, min_sdk: int) -> None:
     """Sign `apk` in place with APK Signature Scheme v2, and a v1 (JAR) signature too when `min_sdk` < 24. An earlier
-    signature (and source stamp) is replaced; stored entries are (re)aligned like zipalign."""
+    signature (and source stamp) is replaced; stored entries are (re)aligned like zipalign. An APK ZipWriter wrote (a
+    build's) is signed without a second copy of it (_unchanged_layout): about 1.9 GB less room needed."""
     apk = Path(apk)
     if min_sdk < _SHA256_MIN_SDK:
         raise ApkSignError(f"minSdkVersion {min_sdk} is not supported (SHA-256 v1 signatures need {_SHA256_MIN_SDK}+)")
+    with open(apk, "r+b") as f:
+        entries, comment = read_entries(f)
+        layout = _unchanged_layout(f, entries, min_sdk)
+        if layout is not None:  # the copy below would write the entries as they are: sign without a second copy
+            w = ZipWriter(f)
+            w.central, entries_end = layout
+            f.seek(entries_end)
+            _write_signature(f, w, entries_end, comment, key)
+            f.truncate()
+            return
     tmp = apk.with_name(apk.name + ".signing")
     try:
         with open(apk, "rb") as f, open(tmp, "w+b") as out:
@@ -809,17 +826,52 @@ def sign_apk(apk: Path, key: SigningKey, min_sdk: int) -> None:
             if min_sdk < _V1_MIN_SDK:
                 for name, data in _v1_files(key, digests).items():
                     w.add(name, data)
-            entries_end = out.tell()
-            cd, eocd = w.central_directory()
-            eocd = _with_comment(eocd, comment)
-            digest = _chunked_digest([lambda: _file_chunks(out, entries_end), lambda: _bytes_chunks(cd),
-                                      lambda: _bytes_chunks(eocd)])
-            block = _v2_block(key, digest)
-            out.seek(entries_end)
-            out.write(block + cd + eocd[:16] + struct.pack("<I", entries_end + len(block)) + eocd[20:])
+            _write_signature(out, w, out.tell(), comment, key)
         os.replace(tmp, apk)
     finally:
         tmp.unlink(missing_ok=True)
+
+
+def _write_signature(out: BinaryIO, w: ZipWriter, entries_end: int, comment: bytes, key: SigningKey) -> None:
+    """After the entries (ending at `entries_end`, where `out` stands): the v2 signing block over them, the central
+    directory `w` holds and its end record."""
+    cd, eocd = w.central_directory()
+    eocd = _with_comment(eocd, comment)
+    digest = _chunked_digest([lambda: _file_chunks(out, entries_end), lambda: _bytes_chunks(cd),
+                              lambda: _bytes_chunks(eocd)])
+    block = _v2_block(key, digest)
+    out.seek(entries_end)
+    out.write(block + cd + eocd[:16] + struct.pack("<I", entries_end + len(block)) + eocd[20:])
+
+
+def _unchanged_layout(f: BinaryIO, entries: list[_Entry], min_sdk: int) -> tuple[list[bytes], int] | None:
+    """(central records, end of the entries) when sign_apk's copy of `f` would write every entry exactly where and as
+    it is (no v1 signature to add or old one to drop, entries back to back from the start in directory order, each
+    already padded for its alignment: what ZipWriter wrote), else None. The signed APK is then the same bytes whether
+    it is written as a copy or after the entries in place."""
+    if min_sdk < _V1_MIN_SDK:
+        return None
+    central, pos = [], 0
+    for e in entries:
+        if dropped_by_signing(e.name) or e.local_offset != pos:
+            return None
+        f.seek(pos)
+        rec = _LOCAL.unpack(f.read(_LOCAL.size))
+        if rec[0] != _LOCAL_SIG:
+            return None
+        flags, nlen, xlen = rec[2], rec[9], rec[10]
+        f.seek(nlen, os.SEEK_CUR)
+        extra = f.read(xlen)
+        if any(hid == _ZIP64_EXTRA_ID for hid, _ in _extra_records(extra)) or \
+                _padded_extra(extra, pos + _LOCAL.size + nlen, _alignment(e.name, e.method)) != extra:
+            return None
+        size = _LOCAL.size + nlen + xlen + e.compressed_size
+        if flags & 0x08:  # a data descriptor, with or without its signature (ZipWriter.copy)
+            f.seek(pos + size)
+            size += 16 if struct.unpack("<I", f.read(4))[0] == _DESCRIPTOR_SIG else 12
+        central.append(e.central[:42] + struct.pack("<I", pos) + e.central[46:])
+        pos += size
+    return central, pos
 
 
 # --- reading a signature -------------------------------------------------------------------------------------------
