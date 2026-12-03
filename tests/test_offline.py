@@ -68,6 +68,7 @@ def test_offline_uses_the_patch_files_server(tmp_path, monkeypatch):
     assert (src / "src/arcane_server/__main__.py").read_text(encoding="utf-8") == "# release 1\n"
     assert (src / "content/clients/v29.json").is_file() and (src / "proto/serverproto.proto").is_file()
     assert not (src / "src/arcane_server/__pycache__").exists() and not (src / "content/.content_validated.json").exists()
+    assert offline.embedded_version(src) == "0.1.0"  # from the release's name in the patch file
 
 
 def test_patch_file_without_a_server_says_so(tmp_path, patch_file):
@@ -141,6 +142,12 @@ def test_server_dir_override(tmp_path, monkeypatch):
     # a release zip given as --emulator-zip (development: not checked against the lock)
     rel = _release_zip(tmp_path / "rel.zip")
     assert (offline.server_source(tmp_path / "w3", emulator_zip=rel) / "src/arcane_server").is_dir()
+    # versions: a checkout's pyproject.toml, a release zip's name; else unknown ("0": any published server is newer)
+    assert offline.embedded_version(src) == offline.embedded_version(tmp_path / "w3" / "server") == "0"
+    (checkout / "pyproject.toml").write_text('[project]\nname = "arcane-server"\nversion = "0.3.2"\n', encoding="utf-8")
+    assert offline.embedded_version(offline.server_source(tmp_path / "w6", server_dir=checkout)) == "0.3.2"
+    named = _release_zip(tmp_path / "arcane-server-android-0.3.3.zip")
+    assert offline.embedded_version(offline.server_source(tmp_path / "w7", emulator_zip=named)) == "0.3.3"
     # the zip's layout without src/ is not a release
     flat = tmp_path / "flat"
     (flat / "arcane_server").mkdir(parents=True)
@@ -243,6 +250,10 @@ def test_server_runtimes_of_every_abi_go_into_the_games_abi_folder(tmp_path, mon
     base, native = offline.build_runtime(tmp_path / "w", "com.example.game.offline", tmp_path, patch_file)
     assert seen["abis"] == list(kit.SERVER_ABIS)
     assert base[offline.RUNTIMES_ASSET] == offline.runtimes_table()
+    assert base[offline.SERVER_VERSION_ASSET] == b"0"  # tmp_path is no server_source() tree: no known version
+    (tmp_path / offline.SERVER_VERSION_FILE).write_text("0.3.2\n", encoding="utf-8")
+    base, _ = offline.build_runtime(tmp_path / "w2", "com.example.game.offline", tmp_path, patch_file)
+    assert base[offline.SERVER_VERSION_ASSET] == b"0.3.2"
     assert set(native) == {f"lib/arm64-v8a/{a.lib(so)}" for a in kit.SERVER_ABIS.values()
                            for so in [offline.LAUNCHER, *offline.native_libs("3.14")]}
     assert native["lib/arm64-v8a/libarcanepython.so"] == b"kit:arm64/libarcanepython.so"
@@ -359,3 +370,9 @@ def test_kit_zips_list_their_files_in_the_same_order_on_every_platform(tmp_path)
         (tmp_path / name).write_text("", encoding="utf-8")
     with zipfile.ZipFile(io.BytesIO(kitbuild.zip_tree(tmp_path))) as z:
         assert z.namelist() == ["B.py", "a.py", "sub/c.py"]
+
+
+def test_release_zip_names_give_the_server_version():
+    assert offline.zip_version("server/arcane-server-0.3.2.zip") == "0.3.2"
+    assert offline.zip_version("arcane-server-android-0.10.1.zip") == "0.10.1"
+    assert offline.zip_version("arcane-server-1a2b3c4d5e6f.zip") == offline.zip_version("rel.zip") == "0"

@@ -3,6 +3,7 @@
 The offline variant is the game APK with the game server inside, run on the phone at 127.0.0.1. patch.py calls
 `build_runtime()` for what it injects:
   base:  classesN.dex (the patch file's kit: SetupActivity launcher, ServerProvider, OfflineServer),
+         assets/arcane_offline/server_version (the embedded server's version, SERVER_VERSION_ASSET),
          assets/arcane_offline/payload.zip (CPython stdlib + pure-Python deps + lz4 + protobuf + the server release
          as its project root: app/src/arcane_server, app/content, app/proto), assets/arcane_offline/build_id,
          (assets/arcane_content/content.json, the client release it serves: patch.py, every variant)
@@ -53,6 +54,12 @@ LOCK = ROOT / "emulator.lock"
 OFFLINE_SRC = Path(__file__).resolve().parent / "android" / "offline"
 SERVER_PACKAGE = "arcane_server"
 SERVER_TREE = (f"src/{SERVER_PACKAGE}", "content", "proto")  # a release zip / checkout: its PROJECT_ROOT layout
+# server_source() writes the embedded server's version here, next to SERVER_TREE (not packed into the payload);
+# build_runtime() puts it in the APK as SERVER_VERSION_ASSET, the version the launcher updates the server from
+SERVER_VERSION_FILE = "server_version"
+SERVER_VERSION_ASSET = "assets/arcane_offline/server_version"
+UNKNOWN_SERVER_VERSION = "0"  # a development server of no known version: any published server is newer
+_RELEASE_ZIP = re.compile(r"arcane-server(?:-android)?-(\d+(?:\.\d+)*)\.zip")
 
 
 def cache_dir() -> Path:
@@ -158,20 +165,40 @@ def _check_layout(root: Path) -> None:
                          f"missing {', '.join(missing)}")
 
 
+def zip_version(name: str) -> str:
+    """The version in a server release zip's name (arcane-server-0.3.2.zip, arcane-server-android-0.3.2.zip), else
+    UNKNOWN_SERVER_VERSION."""
+    m = _RELEASE_ZIP.fullmatch(Path(name).name)
+    return m.group(1) if m else UNKNOWN_SERVER_VERSION
+
+
+def checkout_version(root: Path) -> str:
+    """A server checkout's version (its pyproject.toml), else UNKNOWN_SERVER_VERSION."""
+    import tomllib
+
+    try:
+        v = str(tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))["project"]["version"])
+    except (OSError, ValueError, KeyError):
+        return UNKNOWN_SERVER_VERSION
+    return v if re.fullmatch(r"\d+(\.\d+)*", v) else UNKNOWN_SERVER_VERSION
+
+
 def server_source(tmp: Path, emulator_zip: Path | None = None, server_dir: Path | None = None, pf=None) -> Path:
     """A server project root (src/arcane_server/, content/, proto/) with the server to embed: --server-dir,
-    --emulator-zip, or the release in the patch file `pf`."""
+    --emulator-zip, or the release in the patch file `pf`; its version in SERVER_VERSION_FILE."""
     if server_dir is not None:
         src_root = Path(server_dir)
         if not src_root.is_dir():
             raise PatchError(f"--server-dir {src_root}: not a directory")
         print(f"server: {src_root} (--server-dir, not the patch file's)")
+        ver = checkout_version(src_root)
     else:
         if emulator_zip is not None:
             zpath = Path(emulator_zip)
             if not zpath.is_file():
                 raise PatchError(f"--emulator-zip {zpath}: not found")
             print(f"server: {zpath} (--emulator-zip, sha256 {sha256_file(zpath)}, not the patch file's)")
+            ver = zip_version(zpath.name)
         else:
             if pf is None or not pf.server:
                 raise PatchError("the patch file holds no server release; build the offline variant with "
@@ -180,6 +207,7 @@ def server_source(tmp: Path, emulator_zip: Path | None = None, server_dir: Path 
             tmp.mkdir(parents=True, exist_ok=True)
             zpath.write_bytes(pf.read(pf.server))
             print(f"server: {Path(pf.server).name} (patch file {pf.version})")
+            ver = zip_version(pf.server)
         src_root = tmp / "server_zip"
         try:
             with zipfile.ZipFile(zpath) as z:
@@ -194,7 +222,16 @@ def server_source(tmp: Path, emulator_zip: Path | None = None, server_dir: Path 
     ign = shutil.ignore_patterns("__pycache__", "*.pyc", ".*")  # .*: hidden files (.DS_Store, stamps)
     for d in SERVER_TREE:
         shutil.copytree(src_root / d, out / d, ignore=ign)
+    (out / SERVER_VERSION_FILE).write_text(ver + "\n", encoding="utf-8")
     return out
+
+
+def embedded_version(server_src: Path) -> str:
+    """The version server_source() found for the tree `server_src` (UNKNOWN_SERVER_VERSION without one)."""
+    try:
+        return (server_src / SERVER_VERSION_FILE).read_text(encoding="utf-8").strip() or UNKNOWN_SERVER_VERSION
+    except OSError:
+        return UNKNOWN_SERVER_VERSION
 
 
 # --- Python runtime + payload --------------------------------------------------------------------------------
@@ -311,6 +348,7 @@ def build_runtime(tmp: Path, package: str, server_src: Path, pf) -> tuple[dict[s
         "assets/arcane_offline/payload.zip": payload,
         "assets/arcane_offline/build_id": hashlib.sha256(payload).hexdigest()[:16].encode(),
         RUNTIMES_ASSET: runtimes_table(),
+        SERVER_VERSION_ASSET: embedded_version(server_src).encode(),  # the launcher's server updates start above it
         # the client release this build serves: the game data zip holds content/<client>/ (DataImport checks it)
     }
     native = {}

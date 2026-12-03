@@ -72,7 +72,8 @@ NSC_ENTRY = "res/xml/network_security_config.xml"
 # The app's network security config: the client reaches only this phone. Plain HTTP only to 127.0.0.1 (the setup
 # screens' server or proxy); no certificate authority is trusted, so no TLS connection of the client or its
 # third-party SDKs (analytics, ads, attribution, the publisher's services) completes. The multiplayer proxy reaches
-# the chosen game server with its own trust store (ServerUrl.tls); the offline server runs in its own process.
+# the chosen game server with its own trust store (ServerUrl.tls), the offline launcher its server update
+# (ServerUpdate.tls); the offline server runs in its own process.
 NSC_XML = """<?xml version="1.0" encoding="utf-8"?>
 <network-security-config>
     <base-config cleartextTrafficPermitted="false">
