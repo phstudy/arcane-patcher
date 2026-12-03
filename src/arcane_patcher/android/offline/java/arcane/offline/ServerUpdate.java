@@ -352,7 +352,9 @@ final class ServerUpdate {
         try (OutputStream o = new FileOutputStream(tmp)) {
             o.write((text + "\n").getBytes(StandardCharsets.UTF_8));
         }
-        if (!tmp.renameTo(f)) throw new IOException("rename " + tmp + " -> " + f);
+        // rename(2) replaces f in one step (Android, Linux, macOS); Windows' rename refuses an existing target, so
+        // there f goes first (java.nio's REPLACE_EXISTING needs API 26; the app runs from 24)
+        if (!tmp.renameTo(f) && !(f.delete() && tmp.renameTo(f))) throw new IOException("rename " + tmp + " -> " + f);
     }
 
     static String sha256(File f) throws IOException {
