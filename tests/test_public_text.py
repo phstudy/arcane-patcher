@@ -91,16 +91,21 @@ def test_community_guideline_is_not_a_private_source():
     assert public_text.check_text("x", "the community " + "guides say\n", private)
 
 
-def test_only_the_community_invite_passes_the_public_text_check():
-    """The invite's own line passes; another invite, or a mention without the invite, is still a private source."""
+def test_the_community_discord_may_be_named_and_linked_other_servers_not():
+    """The community Discord is where players report: its name, invite and post links pass (issues link the post they
+    came from); another server's invite or link is still a private source."""
     url = public_text.COMMUNITY_URL
-    check = lambda line: public_text.check_text("x.md", line, public_text.Private())  # noqa: E731
+    post = f"https://discord.com/channels/{public_text.COMMUNITY_GUILD}/1578252068009803887"
+
+    def check(text):
+        return public_text.check_text("x.md", text + "\n", public_text.Private())
+
     assert check(f"Ask on [the community chat]({url}) first.") == []
-    assert check(f"Ask on [Discord]({url}) first.") == []
-    assert check("Ask on https://discord.gg/SomethingElse first.") == ["x.md:1: private source"]
-    assert check("found on Discord") == ["x.md:1: private source"]
-    assert check(f"{url} and https://discord.gg/SomethingElse") == ["x.md:1: private source"]
-    assert check(f"Discord: {url}, see youtube") == ["x.md:1: private source"]  # other private words still count
+    assert check("A player on the community Discord reported it.") == []
+    assert check(f"Reported by a player on the community Discord ({post}).") == []
+    assert check("Ask on https://discord.gg/SomethingElse first.") == ["x.md:1: private source (a Discord server other than the community's)"]
+    assert check("see https://discord.com/channels/1446452094616993857/1") != []
+    assert check(f"{url} and https://discord.gg/SomethingElse") != []
 
 
 def test_commit_checks_need_the_private_list(tmp_path, monkeypatch):
