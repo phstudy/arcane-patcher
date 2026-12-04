@@ -13,6 +13,7 @@ from pathlib import Path
 
 import pytest
 from conftest import APK, needs_apk
+from jdk import has_java
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import ec, rsa
@@ -39,7 +40,7 @@ def _sdk_tool(name: str) -> Path | None:
 
 APKSIGNER = _sdk_tool("apksigner")
 ZIPALIGN = _sdk_tool("zipalign")
-KEYTOOL = shutil.which("keytool")
+KEYTOOL = shutil.which("keytool") if has_java() else None  # macOS has a keytool stub without a JDK
 needs_apksigner = pytest.mark.skipif(APKSIGNER is None or KEYTOOL is None, reason="apksigner (and a JDK) not found")
 needs_zipalign = pytest.mark.skipif(ZIPALIGN is None, reason="zipalign not found")
 needs_keytool = pytest.mark.skipif(KEYTOOL is None, reason="keytool not found")

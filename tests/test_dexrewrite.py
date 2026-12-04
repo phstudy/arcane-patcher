@@ -10,7 +10,6 @@ from __future__ import annotations
 import hashlib
 import json
 import re
-import shutil
 import struct
 import subprocess
 import zipfile
@@ -21,6 +20,7 @@ from dexsemantics import dex_semantics
 
 from arcane_patcher import dexpatch, dexrewrite, patch, rulesgen, sdktools
 from arcane_patcher.dexrewrite import Code, DexFile, DexRewriteError, Insertion, Replacement
+from jdk import has_jdk
 
 GUARD = "Larcane/netguard/NetGuard;"
 URL_CHECK = f"method:{GUARD}->url(Ljava/net/URL;)V"
@@ -86,7 +86,7 @@ def _d8() -> tuple:
 @pytest.fixture(scope="module")
 def small_dex(tmp_path_factory) -> bytes:
     d8, _ = _d8()
-    if not shutil.which("javac") or d8 is None:
+    if not has_jdk() or d8 is None:
         pytest.skip("needs a JDK and the Android build-tools (d8)")
     work = tmp_path_factory.mktemp("small")
     (work / "t").mkdir()

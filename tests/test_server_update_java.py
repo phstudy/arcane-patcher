@@ -5,7 +5,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-import shutil
 import subprocess
 import zipfile
 from pathlib import Path
@@ -13,10 +12,11 @@ from pathlib import Path
 import pytest
 
 from arcane_patcher import kit
+from jdk import has_jdk
 
 JAVA = [kit.ANDROID_DIR / "offline" / "java" / "arcane" / "offline" / "ServerUpdate.java",
         kit.ANDROID_DIR / "common" / "java" / "arcane" / "content" / "Files.java"]
-pytestmark = pytest.mark.skipif(not (shutil.which("javac") and shutil.which("java")), reason="no JDK")
+pytestmark = pytest.mark.skipif(not has_jdk(), reason="no JDK")
 
 
 @pytest.fixture(scope="module")

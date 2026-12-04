@@ -5,13 +5,13 @@ signed with another key, and the first one with a byte changed; the live test ru
 
 import importlib.util
 import os
-import shutil
 import subprocess
 from pathlib import Path
 
 import pytest
 
 from arcane_patcher import apksign, signing
+from jdk import has_java
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = Path(__file__).resolve().parent / "fixtures" / "apksigner"
@@ -46,7 +46,7 @@ def test_main_exit_status(tmp_path, capsys):
 def _apksigner() -> Path | None:
     sdk = Path(os.environ.get("ANDROID_HOME") or Path.home() / "Library/Android/sdk")
     tool = sdk / "build-tools" / "35.0.0" / "apksigner"
-    return tool if tool.exists() and shutil.which("java") else None
+    return tool if tool.exists() and has_java() else None
 
 
 @pytest.mark.skipif(_apksigner() is None, reason="apksigner (build-tools 35.0.0) or java not installed")

@@ -8,7 +8,6 @@ from __future__ import annotations
 import json
 import os
 import re
-import shutil
 import socket
 import struct
 import subprocess
@@ -22,6 +21,7 @@ import pytest
 from conftest import FRAGMENTS
 
 from arcane_patcher import kit, offline
+from jdk import has_jdk
 
 ROOT = Path(__file__).resolve().parents[1]
 JAVA_SRC = kit.ANDROID_DIR / "multiplayer" / "java" / "arcane" / "multiplayer"
@@ -29,7 +29,7 @@ CONTENT_SRC = kit.ANDROID_DIR / "common" / "java" / "arcane" / "content"
 PLAIN_CONTENT = ("Files", "GamedataDelta", "LocalCdn", "ScriptFixes", "Source")  # Android-free shared classes
 TEST_JAVA = ROOT / "tests" / "java" / "arcane" / "multiplayer"
 PLAIN_JAVA = ("ServerUrl", "LoopbackProxy", "JoinLink", "MetaRewrite", "StartStatus")  # Android-free, and no library needed
-pytestmark = pytest.mark.skipif(not (shutil.which("javac") and shutil.which("java")), reason="no JDK")
+pytestmark = pytest.mark.skipif(not has_jdk(), reason="no JDK")
 
 
 def link(url: str) -> str:

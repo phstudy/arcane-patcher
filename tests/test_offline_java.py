@@ -4,17 +4,17 @@ chosen one does not start. Needs a JDK."""
 
 from __future__ import annotations
 
-import shutil
 import subprocess
 from pathlib import Path
 
 import pytest
 
 from arcane_patcher import kit, offline
+from jdk import has_jdk
 
 JAVA_SRC = kit.ANDROID_DIR / "offline" / "java" / "arcane" / "offline" / "ServerRuntime.java"
 TABLE = offline.runtimes_table().decode().strip().replace("\n", ";")  # the APK's table (kit.SERVER_ABIS)
-pytestmark = pytest.mark.skipif(not (shutil.which("javac") and shutil.which("java")), reason="no JDK")
+pytestmark = pytest.mark.skipif(not has_jdk(), reason="no JDK")
 
 
 @pytest.fixture(scope="module")

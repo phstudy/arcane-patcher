@@ -4,7 +4,6 @@ the game server. Needs a JDK."""
 
 from __future__ import annotations
 
-import shutil
 import subprocess
 from pathlib import Path
 
@@ -12,9 +11,10 @@ import pytest
 from conftest import VARIANTS
 
 from arcane_patcher import kit
+from jdk import has_jdk
 
 JAVA_SRC = kit.ANDROID_DIR / "common" / "java" / "arcane" / "netguard" / "Hosts.java"
-pytestmark = pytest.mark.skipif(not (shutil.which("javac") and shutil.which("java")), reason="no JDK")
+pytestmark = pytest.mark.skipif(not has_jdk(), reason="no JDK")
 
 
 @pytest.fixture(scope="module")

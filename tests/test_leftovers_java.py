@@ -5,16 +5,16 @@ imports it keeps both and re-arms the cache clearing. Every direction and starti
 
 from __future__ import annotations
 
-import shutil
 import subprocess
 from pathlib import Path
 
 import pytest
 
 from arcane_patcher import kit
+from jdk import has_jdk
 
 CONTENT = kit.ANDROID_DIR / "common" / "java" / "arcane" / "content"
-pytestmark = pytest.mark.skipif(not (shutil.which("javac") and shutil.which("java")), reason="no JDK")
+pytestmark = pytest.mark.skipif(not has_jdk(), reason="no JDK")
 
 
 @pytest.fixture(scope="module")
