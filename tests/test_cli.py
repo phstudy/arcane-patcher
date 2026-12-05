@@ -131,3 +131,16 @@ def test_output_goes_out_line_by_line_into_a_pipe(monkeypatch):
         monkeypatch.setattr(sys, name, stream)
     cli.main(["notices"])
     assert all(stream.line_buffering and stream.encoding == "utf-8" for stream in piped.values())
+
+
+def test_window_output_name_follows_the_product_and_apk():
+    """The Output name the window filled in follows a switch of product or APK; one the user chose stays."""
+    from arcane_patcher import gui
+
+    apk = "/games/game.apk"
+    filled = gui.default_out(apk, "offline")
+    assert filled.endswith("game-offline.apk")
+    assert gui.follow_out(filled, apk, "offline", apk, "multi").endswith("game-multiplayer.apk")
+    assert gui.follow_out("", apk, "offline", apk, "multi").endswith("game-multiplayer.apk")
+    assert gui.follow_out(filled, apk, "offline", "/games/other.apk", "offline").endswith("other-offline.apk")
+    assert gui.follow_out("/mine/app.apk", apk, "offline", apk, "multi") == "/mine/app.apk"

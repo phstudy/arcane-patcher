@@ -47,6 +47,14 @@ def default_out(apk: str, variant: str) -> str:
     return str(cli_default(Path(apk), variant)) if apk else ""
 
 
+def follow_out(out: str, old_apk: str, old_variant: str, apk: str, variant: str) -> str:
+    """The Output field after the APK or the product changes: the name the window filled in (the default for the old
+    APK and product, or nothing) follows to the new default; a name the user typed or browsed to stays."""
+    if out.strip() and out != default_out(old_apk, old_variant):
+        return out
+    return default_out(apk, variant)
+
+
 def program() -> list[str]:
     """How to run the command line: this executable (packaged download) or this Python with the package."""
     return [sys.executable] if getattr(sys, "frozen", False) else [sys.executable, "-m", "arcane_patcher"]
@@ -174,9 +182,10 @@ def run() -> int:  # pragma: no cover - interactive
         else:
             p = filedialog.askopenfilename(title=f.label)
         if p:
+            old = var.get()
             var.set(p)
-            if f.key == "apk" and not vars_["out"].get():
-                vars_["out"].set(default_out(p, variant.get()))
+            if f.key == "apk":
+                vars_["out"].set(follow_out(vars_["out"].get(), old, variant.get(), p, variant.get()))
 
     def create_keystore() -> None:
         """A new keystore with the window's Key alias and Password (no extra prompt windows: Tk on macOS can crash on
@@ -196,9 +205,15 @@ def run() -> int:  # pragma: no cover - interactive
         start(keystore_command(p, alias), env, then=lambda ok: ok and (vars_["keystore"].set(p),
                                                                        vars_["ks_alias"].set(alias)))
 
+    shown = {"variant": variant.get()}  # the product the fields were last built for
+
     def rebuild() -> None:
-        """Show only the chosen product's fields (values typed so far are kept)."""
+        """Show only the chosen product's fields (values typed so far are kept; a filled-in Output name follows the
+        product: follow_out)."""
         kept = {k: v.get() for k, v in vars_.items()}
+        if "out" in kept and kept.get("apk"):
+            kept["out"] = follow_out(kept["out"], kept["apk"], shown["variant"], kept["apk"], variant.get())
+        shown["variant"] = variant.get()
         for w in fields_box.winfo_children():
             w.destroy()
         vars_.clear()
