@@ -26,7 +26,7 @@ from arcane_patcher import kit, offline
 ROOT = Path(__file__).resolve().parents[1]
 JAVA_SRC = kit.ANDROID_DIR / "multiplayer" / "java" / "arcane" / "multiplayer"
 CONTENT_SRC = kit.ANDROID_DIR / "common" / "java" / "arcane" / "content"
-PLAIN_CONTENT = ("Files", "GamedataDelta", "LocalCdn", "Source")  # Android-free shared classes
+PLAIN_CONTENT = ("Files", "GamedataDelta", "LocalCdn", "ScriptFixes", "Source")  # Android-free shared classes
 TEST_JAVA = ROOT / "tests" / "java" / "arcane" / "multiplayer"
 PLAIN_JAVA = ("ServerUrl", "LoopbackProxy", "JoinLink", "MetaRewrite", "StartStatus")  # Android-free, and no library needed
 pytestmark = pytest.mark.skipif(not (shutil.which("javac") and shutil.which("java")), reason="no JDK")
@@ -43,7 +43,8 @@ def classes(tmp_path_factory) -> Path:
     out = tmp_path_factory.mktemp("classes")
     subprocess.run(["javac", "-nowarn", "--release", "11", "-d", str(out),
                     *(str(JAVA_SRC / f"{c}.java") for c in PLAIN_JAVA),
-                    *(str(CONTENT_SRC / f"{c}.java") for c in PLAIN_CONTENT)], check=True)
+                    *(str(CONTENT_SRC / f"{c}.java") for c in PLAIN_CONTENT),
+                    str(ROOT / "tests" / "java" / "arcane" / "content" / "ApplyFixes.java")], check=True)
     return out
 
 
@@ -434,6 +435,106 @@ def test_meta_forwarding_strips_compression_and_expect(classes, tmp_path):
         assert b"HTTP/1.1 200" in got
         head = next(h for h in up.heads if h.startswith("POST /meta")).lower()
         assert "accept-encoding" not in head and "expect" not in head and up.bodies[-1] == b"abc"
+    finally:
+        proc.kill()
+        proc.wait()
+        up.sock.close()
+
+
+SCRIPT_FIELD = 3  # the test gamedata's script field (the server names the real one in its list)
+# each fix's snippet once, "var a=1;" twice, and enough code that the slot is a real zlib stream
+SCRIPT = ("function h(){return!(!a||!c)}var a=1;for(var n=0,i=t.lot;n<i.length;n++)g.push(n);var a=1;"
+          + "".join(f"function u{k}(t){{return t.x{k % 7}+{k}}}" for k in range(400)))
+
+
+def _script(js: str, level: int = 6) -> bytes:
+    raw = js.encode()
+    return b"//$sz" + struct.pack("<I", len(raw)) + zlib.compress(raw, level)
+
+
+def _unscript(b: bytes) -> str:
+    assert b[:5] == b"//$sz"
+    js = zlib.decompress(b[9:]).decode()
+    assert len(js.encode()) == struct.unpack_from("<I", b, 5)[0]
+    return js
+
+
+def _gamedata(script: bytes) -> bytes:
+    """A flatbuffer whose root table has only field SCRIPT_FIELD: a [ubyte] vector holding `script`, with bytes on
+    both sides of it that the fixes must leave alone."""
+    vt_size = 4 + 2 * (SCRIPT_FIELD + 1)
+    vtable = struct.pack("<HH", vt_size, 8) + b"\0\0" * SCRIPT_FIELD + struct.pack("<H", 4)
+    vt_at, table_at = 8, 8 + len(vtable) + (-(8 + len(vtable)) % 4)
+    vec_at = table_at + 8 + 100
+    out = bytearray(struct.pack("<I", table_at) + b"head" + vtable)
+    out += b"\0" * (table_at - len(out))
+    out += struct.pack("<iI", table_at - vt_at, vec_at - (table_at + 4)) + b"\xaa" * 100
+    out += struct.pack("<I", len(script)) + script + b"tail bytes after the script" * 10
+    return bytes(out)
+
+
+def _slot(g: bytes) -> tuple[int, int]:
+    table = struct.unpack_from("<I", g, 0)[0]
+    vec = table + 4 + struct.unpack_from("<I", g, table + 4)[0]
+    return vec, struct.unpack_from("<I", g, vec)[0]
+
+
+def _fix_list(*fixes: tuple[str, str, str], field: int = SCRIPT_FIELD) -> bytes:
+    lines = ["arcane-battle-script-fixes 1", f"field {field}"]
+    for name, find, replace in fixes:
+        lines += [f"fix {name}", f"find {find}", f"replace {replace}"]
+    return ("\n".join(lines) + "\n").encode()
+
+
+FIXES = (("targets", "return!(!a||!c)", "return!(!a||!a.length||!c)"),
+         ("snapshot", "i=t.lot;n<i.length", "i=t.lot.slice();n<i.length"))
+
+
+def test_script_fixes_rewrite_the_script_in_its_slot(classes, tmp_path):
+    """The fixed script (level 9) goes over the original in its slot: the vector's length is the fixed script's,
+    every byte outside the slot is unchanged; a list that does not apply (a snippet found twice or not at all, another
+    format) leaves the gamedata as it is, all fixes or none."""
+    js = SCRIPT
+    original = _gamedata(_script(js))
+    (tmp_path / "g").write_bytes(original)
+    cases = {"ok": _fix_list(*FIXES), "twice": _fix_list(("twice", "var a=1;", "var a=2;")),
+             "missing": _fix_list(*FIXES, ("missing", "not in the script", "x")), "other": b"something else\n"}
+    for name, lst in cases.items():
+        (tmp_path / f"{name}.txt").write_bytes(lst)
+        out = java(str(classes), "arcane.content.ApplyFixes", str(tmp_path / "g"), str(tmp_path / f"{name}.txt"),
+                   str(tmp_path / f"{name}.out"))
+        got = (tmp_path / f"{name}.out").read_bytes()
+        if name == "ok":
+            assert out == ["ok"]
+            vec, size = _slot(got)
+            assert _unscript(got[vec + 4:vec + 4 + size]) == js.replace(FIXES[0][1], FIXES[0][2]).replace(FIXES[1][1], FIXES[1][2])
+            old = _slot(original)
+            assert vec == old[0] and size <= old[1]
+            assert got[:vec] == original[:vec] and got[vec + 4 + old[1]:] == original[vec + 4 + old[1]:]
+        else:
+            assert out[0].startswith("error: ") and got == original, name
+
+
+def test_proxy_applies_the_servers_script_fixes(classes, tmp_path):
+    """The gamedata the game gets: the phone's copy + the server's delta (which keeps the original script) + the
+    server's script fixes; a server without a list (404) leaves the script as it is."""
+    content, _ = _content_set(tmp_path)
+    js = SCRIPT
+    original = _gamedata(_script(js))
+    (content / "gamedata" / "gamedata-static.bin").write_bytes(original)
+    up = Upstream()
+    up.routes["/gamedata/v7/gamedata-static.delta"] = (b"200 OK", _delta(original, original))
+    up.routes["/gamedata/v7/battle-script-fixes.txt"] = (b"200 OK", _fix_list(*FIXES))
+    up.routes["/gamedata/v9/gamedata-static.delta"] = (b"200 OK", _delta(original, original))
+    up.routes["/gamedata/v9/battle-script-fixes.txt"] = (b"404 Not Found", b"")
+    proxy_port = _free_port()
+    proc = _start_proxy(classes, proxy_port, f"localhost:{up.port}", content)
+    get = lambda path: _request(proxy_port, f"GET {path} HTTP/1.1\r\nHost: x\r\n\r\n".encode())  # noqa: E731
+    try:
+        got = _body(get("/gamedata/v7/gamedata-static.bin"))
+        vec, size = _slot(got)
+        assert _unscript(got[vec + 4:vec + 4 + size]) == js.replace(FIXES[0][1], FIXES[0][2]).replace(FIXES[1][1], FIXES[1][2])
+        assert _body(get("/gamedata/v9/gamedata-static.bin")) == original
     finally:
         proc.kill()
         proc.wait()

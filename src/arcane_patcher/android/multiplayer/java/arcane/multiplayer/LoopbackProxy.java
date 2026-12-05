@@ -11,6 +11,7 @@ package arcane.multiplayer;
 
 import arcane.content.GamedataDelta;
 import arcane.content.LocalCdn;
+import arcane.content.ScriptFixes;
 import arcane.content.Source;
 
 import java.io.BufferedInputStream;
@@ -222,6 +223,15 @@ public final class LoopbackProxy {
         // proxy, which forwards them (the app reaches no other host)
         byte[] delta = fetch(up, "/gamedata/" + version + "/gamedata-static.delta", PUBLIC_BASE_HEADER + ": " + localBase);
         byte[] served = GamedataDelta.apply(original, delta);
+        // the delta keeps the original battle script: the server's fixes to it, applied to this copy (ScriptFixes); a
+        // server without them (older releases) answers 404 and the script stays the original
+        byte[] fixes = null;
+        try {
+            fixes = fetch(up, "/gamedata/" + version + "/battle-script-fixes.txt");
+        } catch (IOException e) {
+            // no fixes from this server
+        }
+        if (fixes != null) served = ScriptFixes.apply(served, fixes);
         synchronized (gamedata) {
             gamedata.put(key, served);
             while (gamedata.size() > 4) gamedata.remove(gamedata.keySet().iterator().next());
