@@ -30,7 +30,7 @@ from arcane_patcher import apksign
 # runs `adb ARGS...` and returns its standard output (bytes); raises OSError / CalledProcessError when it fails
 Adb = Callable[[list[str]], bytes]
 
-MIGRATE_OFFLINE = ("before installing: open the installed Offline app and Export… each account (setup screen), "
+MIGRATE_OFFLINE = ("before installing: open the installed Arcane Offline app and Export… each account (setup screen), "
                    "uninstall it, install the new APK, then Import… the accounts")
 MIGRATE_MULTI = ("before installing: the account is on the game server, the phone keeps only its sign-in; connect an "
                  "email in the game's Settings > EMAIL if the server offers it, then uninstall the installed "

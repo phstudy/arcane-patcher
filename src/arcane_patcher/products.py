@@ -81,7 +81,7 @@ FIELDS = (
           metavar="FILE"),
     Field("allow_unofficial", "--allow-unofficial", "Allow unofficial patch files", "flag",
           "accept a patch file not signed by the project's release key (it adds code to your app)"),
-    Field("label", "--label", "Launcher label", "text", "the launcher label (default \"Offline\" / \"Multiplayer\")",
+    Field("label", "--label", "Launcher label", "text", "the launcher label (default \"Arcane Offline\" / \"Multiplayer\")",
           metavar="TEXT"),
     Field("package", "--package", "Package", "text", "install under this package name (another app next to the "
           "standard one)", metavar="NAME"),
@@ -168,7 +168,7 @@ def products(platform: str = "desktop") -> list[Product]:
                 short="The game with its server inside, on your phone: play alone, no network or server needed.",
                 who="playing alone",
                 size="about 1.9 GB (the game and its content set in one APK)",
-                after_install="open Offline, pick the game speed and an account (or a new player) and play; accounts "
+                after_install="open Arcane Offline, pick the game speed and an account (or a new player) and play; accounts "
                               "can be exported and imported on that screen, and the whole database saved and restored",
                 sha256=sha256,
                 needs="nothing to download: the server is already inside the APK; when its setup screen opens it "

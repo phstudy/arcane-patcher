@@ -20,7 +20,7 @@ they are doing; a custom build has no published sha256.
 | What | the game with its server inside, on your phone: no server to run and no network needed to play | the game playing on a game server you choose, yours or someone else's |
 | For | playing alone | sharing a server with friends, or joining someone's server |
 | Size | about 1.9 GB (the game and its content set in one APK) | about 1.9 GB (the game and its content set in one APK) |
-| After installing | open Offline, pick the game speed and an account (or a new player) and play; accounts can be exported and imported on that screen, and the whole database saved and restored | open Multiplayer and enter the server's address (or scan the QR code of its join page); the address is entered on the phone, so one APK works with any server |
+| After installing | open Arcane Offline, pick the game speed and an account (or a new player) and play; accounts can be exported and imported on that screen, and the whole database saved and restored | open Multiplayer and enter the server's address (or scan the QR code of its join page); the address is entered on the phone, so one APK works with any server |
 | sha256 | published with each release: compare it, or run `arcane-patcher verify` on the APK (built from the reference game APK and a content set with every language of the release) | published with each release: compare it, or run `arcane-patcher verify` on the APK (built from the reference game APK and a content set with every language of the release) |
 | Also needed | nothing to download: the server is already inside the APK; when its setup screen opens it checks GitHub once for a newer server and takes it (without network it starts as it is) | a game server running Arcane Server 0.3.3 (or a later release for the same game version), with its battle server: https://github.com/phstudy/arcane-server/releases/tag/v0.3.3; a server of another game version is refused with a message |
 
@@ -38,7 +38,7 @@ Advanced (`build advanced offline|multi`): for people who know what they are doi
 - `ARCANE_KS_PASS` (environment): your keystore's password
 - `--patch FILE`: another patch file than the newest official one found
 - `--allow-unofficial`: accept a patch file not signed by the project's release key (it adds code to your app)
-- `--label TEXT`: the launcher label (default "Offline" / "Multiplayer")
+- `--label TEXT`: the launcher label (default "Arcane Offline" / "Multiplayer")
 - `--package NAME`: install under this package name (another app next to the standard one)
 - `--version-code N`: android:versionCode (default: from the patch file's version)
 - `--log-level LEVEL`: the client's default log level (e.g. debug)
@@ -53,7 +53,7 @@ Advanced (`build advanced offline|multi`): for people who know what they are doi
 
 <!-- /products -->
 
-The offline app installs next to the original as `<package>.offline` (label "Offline"); a setup screen picks the game
+The offline app installs next to the original as `<package>.offline` (label "Arcane Offline"); a setup screen picks the game
 speed and the account before every start. The multiplayer app installs as `<package>.multiplayer` (label
 "Multiplayer"); a setup screen asks for the server at every launch (type its address, scan the QR code of the
 server's join page, or open its connect link `arcane://connect?url=...`). Battles against other players go to that

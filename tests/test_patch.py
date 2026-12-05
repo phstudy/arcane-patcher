@@ -275,7 +275,7 @@ def test_variants(tmp_path, patch_file):
     """The patch file's two variants, both with a setup screen and a loopback server URL; development server sources
     only offline."""
     specs = {v: patch.variant_spec(patch_file, v) for v in patch.VARIANT_NAMES}
-    assert {v: s.label for v, s in specs.items()} == {"offline": "Offline", "multi": "Multiplayer"}
+    assert {v: s.label for v, s in specs.items()} == {"offline": "Arcane Offline", "multi": "Multiplayer"}
     assert {v: s.lib_sets for v, s in specs.items()} == {"offline": ("local_battles", "publisher_services"),
                                                         "multi": ("publisher_services",)}
     assert {v: s.dex_sets for v, s in specs.items()} == {"offline": ("analytics_upload", "third_party"),

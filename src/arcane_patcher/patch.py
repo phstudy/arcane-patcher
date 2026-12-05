@@ -19,7 +19,7 @@ setup screens, the offline runtime's native parts) and the offline variant's ser
 
 Variants (the patch file's "variants"):
   offline  the game server runs on the phone; the setup screen imports the game data once, starts the server and
-           opens the game. Package: input + ".offline", label "Offline". The server runs on the device's own CPU:
+           opens the game. Package: input + ".offline", label "Arcane Offline". The server runs on the device's own CPU:
            the APK carries a server runtime for arm64 (phones) and one for x86_64 (PC emulators, which run the arm64
            game through ARM translation that does not cover the server process it starts); the launcher picks one.
   multi    the server is chosen on the phone at every launch (typed, scanned from a server's join page QR code, or

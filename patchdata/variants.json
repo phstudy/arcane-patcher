@@ -2,7 +2,7 @@
  "offline": {
   "kind": "offline",
   "package_suffix": ".offline",
-  "label": "Offline",
+  "label": "Arcane Offline",
   "loopback": "http://127.0.0.1:28080",
   "lib_sets": [
    "local_battles",
