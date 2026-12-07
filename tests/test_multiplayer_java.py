@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import os
+import random
 import re
 import socket
 import struct
@@ -513,6 +514,25 @@ def test_script_fixes_rewrite_the_script_in_its_slot(classes, tmp_path):
             assert got[:vec] == original[:vec] and got[vec + 4 + old[1]:] == original[vec + 4 + old[1]:]
         else:
             assert out[0].startswith("error: ") and got == original, name
+
+
+def test_a_fixed_script_larger_than_its_slot_goes_after_the_end(classes, tmp_path):
+    """A fixed script past its slot's size is a new vector after the gamedata's end (4-aligned) and the field points
+    to it; every other byte stays where it was (the old slot too, unreferenced)."""
+    js = SCRIPT
+    original = _gamedata(_script(js)) + b"x"  # an end that is not 4-aligned
+    (tmp_path / "g").write_bytes(original)
+    noise = "".join(random.Random(1).choice("abcdefghijklmnopqrstuvwxyz0123456789") for _ in range(60_000))
+    (tmp_path / "big.txt").write_bytes(_fix_list(("big", "var a=1;for", f"var a='{noise}';for")))
+    assert java(str(classes), "arcane.content.ApplyFixes", str(tmp_path / "g"), str(tmp_path / "big.txt"),
+                str(tmp_path / "big.out")) == ["ok"]
+    got = (tmp_path / "big.out").read_bytes()
+    vec, size = _slot(got)
+    assert vec == len(original) + 3 and vec % 4 == 0 and vec + 4 + size == len(got)
+    assert _unscript(got[vec + 4:]) == js.replace("var a=1;for", f"var a='{noise}';for")
+    table = struct.unpack_from("<I", original, 0)[0]
+    field = table + 4  # the root table's only field (_gamedata)
+    assert got[:field] == original[:field] and got[field + 4:len(original)] == original[field + 4:]
 
 
 def test_proxy_applies_the_servers_script_fixes(classes, tmp_path):

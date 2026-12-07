@@ -33,9 +33,10 @@ import java.util.zip.Inflater;
  *   ...
  *
  * The script is "//$sz" + u32 LE uncompressed length + a zlib stream; the fixed one, compressed at level 9, is
- * written over the original in its own slot (smaller than the original), so nothing else in the gamedata moves: the
- * same place the server writes its own fixed script. A list that does not match (a snippet found other than once,
- * a script that does not fit, an unknown format) leaves the gamedata as it is: all fixes or none.
+ * written where the server writes its own fixed script: over the original in its slot when it fits (nothing else in
+ * the gamedata moves), else as a new vector after the gamedata's end (4-aligned) with the field's offset pointing to
+ * it (the old slot's bytes stay, unreferenced). A list that does not match (a snippet found other than once, an
+ * unknown format) leaves the gamedata as it is: all fixes or none.
  * Plain Java: tests run it on a desktop JVM.
  */
 public final class ScriptFixes {
@@ -44,7 +45,7 @@ public final class ScriptFixes {
 
     private ScriptFixes() {}
 
-    /** `gamedata` with the fixed script in its slot, or `gamedata` itself when the list does not apply. */
+    /** `gamedata` with the fixed script, or `gamedata` itself when the list does not apply. */
     public static byte[] apply(byte[] gamedata, byte[] list) {
         try {
             return applyOrThrow(gamedata, list);
@@ -67,7 +68,8 @@ public final class ScriptFixes {
             fixes.add(new String[] {lines[i + 1].substring(5), lines[i + 2].substring(8)});
         }
         ByteBuffer b = ByteBuffer.wrap(gamedata).order(ByteOrder.LITTLE_ENDIAN);
-        int vec = vector(b, field);
+        int pos = fieldPosition(b, field);
+        int vec = vector(b, pos, field);
         int size = b.getInt(vec);
         byte[] raw = Arrays.copyOfRange(gamedata, vec + 4, vec + 4 + size);
         String js = decode(raw);
@@ -76,16 +78,29 @@ public final class ScriptFixes {
             if (at < 0 || js.indexOf(f[0], at + 1) >= 0) throw new IllegalArgumentException("a snippet is not found once");
             js = js.substring(0, at) + f[1] + js.substring(at + f[0].length());
         }
-        byte[] fixed = encode(js);
-        if (fixed.length > size) throw new IllegalArgumentException("the fixed script does not fit its slot");
-        byte[] out = gamedata.clone();
-        ByteBuffer.wrap(out).order(ByteOrder.LITTLE_ENDIAN).putInt(vec, fixed.length);
-        System.arraycopy(fixed, 0, out, vec + 4, fixed.length);
+        return write(gamedata, pos, vec, size, encode(js));
+    }
+
+    /** `gamedata` with `script` as the vector at `vec` (its old length `size`) that the field at `pos` refers to. */
+    static byte[] write(byte[] gamedata, int pos, int vec, int size, byte[] script) {
+        if (script.length <= size) {  // over the original, in its slot
+            byte[] out = gamedata.clone();
+            ByteBuffer.wrap(out).order(ByteOrder.LITTLE_ENDIAN).putInt(vec, script.length);
+            System.arraycopy(script, 0, out, vec + 4, script.length);
+            return out;
+        }
+        // appended: a vector's length 4-aligned; a uoffset points forward only, and the end is past the field
+        int at = (gamedata.length + 3) & ~3;
+        byte[] out = Arrays.copyOf(gamedata, at + 4 + script.length);
+        ByteBuffer o = ByteBuffer.wrap(out).order(ByteOrder.LITTLE_ENDIAN);
+        o.putInt(pos, at - pos);
+        o.putInt(at, script.length);
+        System.arraycopy(script, 0, out, at + 4, script.length);
         return out;
     }
 
-    /** The offset of the [ubyte] vector the root table's field `field` refers to (its u32 length first). */
-    static int vector(ByteBuffer b, int field) {
+    /** The position of the root table's field `field`: a uoffset to a [ubyte] vector. */
+    static int fieldPosition(ByteBuffer b, int field) {
         int table = b.getInt(0);
         int vtable = table - b.getInt(table);
         int vtableSize = b.getShort(vtable) & 0xFFFF;
@@ -93,7 +108,11 @@ public final class ScriptFixes {
         if (slot + 2 > vtableSize) throw new IllegalArgumentException("the gamedata has no field " + field);
         int fieldOffset = b.getShort(vtable + slot) & 0xFFFF;
         if (fieldOffset == 0) throw new IllegalArgumentException("the gamedata has no field " + field);
-        int pos = table + fieldOffset;
+        return table + fieldOffset;
+    }
+
+    /** The offset of the [ubyte] vector the field at `pos` refers to (its u32 length first). */
+    static int vector(ByteBuffer b, int pos, int field) {
         int vec = pos + b.getInt(pos);
         if (vec < 0 || vec + 4 > b.limit() || vec + 4 + (long) b.getInt(vec) > b.limit()) {
             throw new IllegalArgumentException("field " + field + " is out of range");
