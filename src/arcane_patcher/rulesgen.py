@@ -46,7 +46,7 @@ class A64:
 
     @staticmethod
     def r(reg: str) -> int:
-        return 31 if reg in ("xzr", "wzr") else int(reg[1:])
+        return 31 if reg in ("xzr", "wzr", "sp") else int(reg[1:])
 
     @classmethod
     def adrp(cls, rd: str, pc: int, target: int) -> int:
@@ -86,6 +86,36 @@ class A64:
     @staticmethod
     def b_eq(pc: int, target: int) -> int:
         return 0x54000000 | ((((target - pc) >> 2) & 0x7FFFF) << 5)
+
+    COND = {"eq": 0, "ne": 1, "ge": 10, "lt": 11, "gt": 12, "le": 13}
+
+    @classmethod
+    def b_cond(cls, cond: str, pc: int, target: int) -> int:
+        return 0x54000000 | ((((target - pc) >> 2) & 0x7FFFF) << 5) | cls.COND[cond]
+
+    @classmethod
+    def tbz(cls, rt: str, bit: int, pc: int, target: int) -> int:  # bit < 32
+        return 0x36000000 | (bit << 19) | ((((target - pc) >> 2) & 0x3FFF) << 5) | cls.r(rt)
+
+    @classmethod
+    def csel(cls, rd: str, rn: str, rm: str, cond: str) -> int:  # 32-bit: rd = cond ? rn : rm
+        return 0x1A800000 | (cls.r(rm) << 16) | (cls.COND[cond] << 12) | (cls.r(rn) << 5) | cls.r(rd)
+
+    @classmethod
+    def add_w(cls, rd: str, rn: str, imm: int) -> int:  # 32-bit, unshifted imm12
+        return 0x11000000 | (imm << 10) | (cls.r(rn) << 5) | cls.r(rd)
+
+    @classmethod
+    def sub_w(cls, rd: str, rn: str, imm: int) -> int:  # 32-bit, unshifted imm12
+        return 0x51000000 | (imm << 10) | (cls.r(rn) << 5) | cls.r(rd)
+
+    @classmethod
+    def add_wreg(cls, rd: str, rn: str, rm: str) -> int:  # 32-bit, register
+        return 0x0B000000 | (cls.r(rm) << 16) | (cls.r(rn) << 5) | cls.r(rd)
+
+    @classmethod
+    def cmp_imm(cls, rn: str, imm: int) -> int:  # 32-bit
+        return 0x7100001F | (imm << 10) | (cls.r(rn) << 5)
 
     @classmethod
     def cbnz(cls, rt: str, pc: int, target: int) -> int:
@@ -410,6 +440,49 @@ PUBLISHER_SERVICE_PATCHES: dict[str, list[Patch]] = {
 }
 
 
+# Squad count: a battle that needs units of two categories adding up to the whole squad (e.g. 2 of one category and
+# 3 of another) enables BATTLE when the client's count of the units that can make the squad reaches five. The count
+# keeps each category's number of the five slots and counts the other allowed units only into what is left (here
+# nothing), while a unit of both categories fills a slot of each but counts once: the count stopped at four, so BATTLE
+# stayed grey for a roster whose squad the battle start accepts (a bug of the original game, measured on the device).
+# The count now gives a slot back for each further category a unit fills, counts the other allowed units without that
+# limit while it goes through the roster and adds min(others, max(free slots, 0)) at the end, at most five as before.
+# Every call keeps its place (the unit check at 0x1875814 stays in the range the error handling covers).
+SQUAD_COUNT_NEXT_FILTER, SQUAD_COUNT_NEXT_UNIT, SQUAD_COUNT_COUNTED = 0x18757CC, 0x1875610, 0x1875914
+SQUAD_COUNT_PASSES_CATEGORY = 0x1876898  # does a unit pass one category requirement
+
+
+def _squad_count_patches() -> dict[str, list[Patch]]:
+    a = A64
+    return {
+        # [sp+8] counts the categories this unit filled (was: filled one or not); w25 holds another value until the
+        # unit passed the category check, so it is loaded only then
+        "squad count: categories filled": [
+            (0x1875804, [a.cmp("w0", "w8"), lambda pc: a.b_cond("ge", pc, SQUAD_COUNT_NEXT_FILTER),
+                         a.mov("x0", "x27"), a.mov("x1", "x28"), lambda pc: a.bl(pc, SQUAD_COUNT_PASSES_CATEGORY),
+                         lambda pc: a.tbz("w0", 0, pc, SQUAD_COUNT_NEXT_FILTER), a.ldr("w25", "sp", 8)]),
+            (0x1875840, [a.add_w("w25", "w25", 1)])],
+        # w11: the categories this unit filled (a named unit: 1 if allowed). n >= 1: n - 1 slots back, counted; else an
+        # allowed unit is another unit ([sp+0x18], no limit), not counted yet
+        "squad count: per unit": [
+            (0x18758E4, [lambda pc: a.cbz("w11", pc, pc + 24),
+                         a.ldr("w8", "sp", 0x2C), a.add_wreg("w8", "w8", "w11"), a.sub_w("w8", "w8", 1),
+                         a.str_w("w8", "sp", 0x2C), lambda pc: a.b(pc, SQUAD_COUNT_COUNTED),
+                         a.ldr("w8", "sp", 0x24), lambda pc: a.tbz("w8", 0, pc, SQUAD_COUNT_NEXT_UNIT),
+                         a.ldr("w8", "sp", 0x18), a.add_w("w8", "w8", 1), a.str_w("w8", "sp", 0x18),
+                         lambda pc: a.b(pc, SQUAD_COUNT_NEXT_UNIT)])],
+        # the result: min(count + max(0, min(others, free slots)), target)
+        "squad count: result": [
+            (0x18759F0, [a.ldr("w8", "sp", 0x18), a.ldr("w9", "sp", 0x2C), a.cmp("w8", "w9"),
+                         a.csel("w8", "w8", "w9", "lt"), a.cmp_imm("w8", 0), a.csel("w8", "w8", "wzr", "gt"),
+                         a.ldr("w0", "sp", 0x1C), a.add_wreg("w0", "w0", "w8"),
+                         a.cmp("w0", "w28"), a.csel("w0", "w0", "w28", "lt"), a.NOP, a.NOP])],
+    }
+
+
+SQUAD_COUNT_PATCHES: dict[str, list[Patch]] = _squad_count_patches()
+
+
 @dataclass(frozen=True)
 class ClientBuild:
     """The game library patch sets for one client build (keyed by its ELF build-id in CLIENT_BUILDS)."""
@@ -422,12 +495,13 @@ class ClientBuild:
     store_timers: dict[str, list[Patch]]
     redeem_code: dict[str, list[Patch]]
     publisher_services: dict[str, list[Patch]]
+    squad_count: dict[str, list[Patch]]
 
 
 CLIENT_BUILDS: dict[bytes, ClientBuild] = {
     V29_LIB_BUILD_ID: ClientBuild("v29.0 build 1587910", CLIENT_PATCHES, GUEST_LOGIN_PATCHES, AD_REWARD_PATCHES,
                                        RATE_PROMPT_PATCHES, STORE_TIMER_PATCHES, REDEEM_CODE_PATCHES,
-                                       PUBLISHER_SERVICE_PATCHES),
+                                       PUBLISHER_SERVICE_PATCHES, SQUAD_COUNT_PATCHES),
 }
 
 
@@ -1183,12 +1257,13 @@ def unity_services_edits(data: bytes) -> list[dict]:
 # option sets of a build (the rules' "lib" keys): ClientBuild field -> rules key
 LIB_SETS = {"local_battles": "local_battles", "guest_login": "guest_login", "ad_rewards": "ad_rewards",
             "rate_prompt": "rate_prompt", "store_timers": "store_timers", "redeem_code": "redeem_code",
-            "publisher_services": "publisher_services"}
+            "publisher_services": "publisher_services", "squad_count": "squad_count"}
 LIB_TITLES = {"local_battles": "local multiplayer battles", "guest_login": "guest login (no sign-in popup)",
               "ad_rewards": "ad rewards (no rewarded video)", "rate_prompt": "rate-now prompt (never shown)",
               "store_timers": "store timers (store cards count down)",
               "redeem_code": "Settings' redeem code row (shown)",
-              "publisher_services": "no waiting for the publisher's store services (catalog, products)"}
+              "publisher_services": "no waiting for the publisher's store services (catalog, products)",
+              "squad_count": "squad count (a unit of two required categories)"}
 
 
 def edit(note: str, offset: int, original: bytes, new: bytes) -> dict:

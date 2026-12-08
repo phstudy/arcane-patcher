@@ -5717,6 +5717,39 @@
    ],
    "title": "Settings' redeem code row (shown)"
   },
+  "squad_count": {
+   "edits": [
+    {
+     "length": 28,
+     "new": "1f00086b2afeff54e0031baae1031caa21040094a0fd0736f90b40b9",
+     "note": "squad count: categories filled",
+     "offset": 25647108,
+     "original_sha256": "4e9c071849315299028de23fa31e3bf23217139ba9cb1e8bf60af60ffff050a4"
+    },
+    {
+     "length": 4,
+     "new": "39070011",
+     "note": "squad count: categories filled",
+     "offset": 25647168,
+     "original_sha256": "4ec0bb365f3152bf4fe534c1e3131799c635232e390706be8d34c837d6ed6f6f"
+    },
+    {
+     "length": 48,
+     "new": "cb000034e82f40b908010b0b08050051e82f00b907000014e82740b988e80736e81b40b908050011e81b00b940ffff17",
+     "note": "squad count: per unit",
+     "offset": 25647332,
+     "original_sha256": "d8384ee0f8a7320103338ac1cbca54a77b23de302ea0cac0e2f7f49cfd879f17"
+    },
+    {
+     "length": 48,
+     "new": "e81b40b9e92f40b91f01096b08b1891a1f01007108c19f1ae01f40b90000080b1f001c6b00b09c1a1f2003d51f2003d5",
+     "note": "squad count: result",
+     "offset": 25647600,
+     "original_sha256": "df9fb90b1edcbfbd68baf91b63778ff2b0fd0ff462685ac616ea4127faaeeaf7"
+    }
+   ],
+   "title": "squad count (a unit of two required categories)"
+  },
   "store_timers": {
    "edits": [
     {

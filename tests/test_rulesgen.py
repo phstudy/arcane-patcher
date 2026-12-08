@@ -231,7 +231,8 @@ def test_real_v29_rules_apply_like_the_definitions(tmp_path):
     assert patch.elf_build_id(so) == rulesgen.V29_LIB_BUILD_ID
     rules = json.loads((DATA / "rules" / f"{patch.elf_build_id(so).hex()}.json").read_text(encoding="utf-8"))
     build = rulesgen.CLIENT_BUILDS[rulesgen.V29_LIB_BUILD_ID]
-    for lib in (("local_battles", "guest_login", "ad_rewards", "rate_prompt", "store_timers", "redeem_code"), (),
+    for lib in (("local_battles", "guest_login", "ad_rewards", "rate_prompt", "store_timers", "redeem_code",
+                 "squad_count"), (),
                 ("guest_login", "rate_prompt")):
         expected = so
         for field, key in rulesgen.LIB_SETS.items():
@@ -258,6 +259,21 @@ def test_real_v29_code(tmp_path):
     # Settings' redeem code row: the store of the remote tag's value (strb w8, [x19, #0x111]) becomes a nop
     out = rulesgen.apply_definitions(so, rulesgen.REDEEM_CODE_PATCHES)
     assert so[0x1137B24:0x1137B28] == bytes.fromhex("68460439") and out[0x1137B24:0x1137B28] == bytes.fromhex("1f2003d5")
+
+
+def test_squad_count_patch_keeps_every_call_in_place():
+    """Synthetic: the squad count patch writes no call of its own but the category check, which stays where the
+    client's error handling covers it (a call moved out of that range would end the app on an error there), and its
+    branches go back into the count's own loop."""
+    out = rulesgen.apply_definitions(_synthetic_so(), rulesgen.SQUAD_COUNT_PATCHES)
+    a = rulesgen.A64
+    word = lambda at: int.from_bytes(out[at:at + 4], "little")  # noqa: E731
+    calls = [(off + 4 * i) for off, items in (p for ps in rulesgen.SQUAD_COUNT_PATCHES.values() for p in ps)
+             for i in range(len(items)) if word(off + 4 * i) >> 26 == 0x25]
+    assert calls == [0x1875814] and word(0x1875814) == a.bl(0x1875814, rulesgen.SQUAD_COUNT_PASSES_CATEGORY)
+    assert word(0x1875818) == a.tbz("w0", 0, 0x1875818, rulesgen.SQUAD_COUNT_NEXT_FILTER)
+    assert word(0x18758F8) == a.b(0x18758F8, rulesgen.SQUAD_COUNT_COUNTED)
+    assert word(0x1875910) == a.b(0x1875910, rulesgen.SQUAD_COUNT_NEXT_UNIT)
 
 
 @needs_apk

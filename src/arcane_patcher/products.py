@@ -43,13 +43,15 @@ class Field:
         return STANDARD in self.tiers
 
 
-# the six client changes a standard build always has (each an advanced --no-... switch)
+# the client changes a standard build always has (each an advanced --no-... switch)
 CLIENT_CHANGES = (
     ("guest_login", "log in as guest without the sign-in popup"),
     ("ad_rewards", "rewarded-video placements grant their reward without a video; no ad is loaded or shown"),
     ("skip_rate_prompt", "never show the store-rating popup"),
     ("store_timers", "store cards count down to their sale's end"),
     ("redeem_code", "Settings shows its REDEEM CODE row (the server takes the codes)"),
+    ("squad_count", "BATTLE opens on nodes that need two categories when a squad can be made (a unit of both "
+                    "categories counts for each)"),
     ("skip_consent", "answer the first-launch consent dialog without showing it"),
 )
 
