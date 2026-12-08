@@ -520,7 +520,9 @@ def test_a_fixed_script_larger_than_its_slot_goes_after_the_end(classes, tmp_pat
     """A fixed script past its slot's size is a new vector after the gamedata's end (4-aligned) and the field points
     to it; every other byte stays where it was (the old slot too, unreferenced)."""
     js = SCRIPT
-    original = _gamedata(_script(js)) + b"x"  # an end that is not 4-aligned
+    g = _gamedata(_script(js))
+    original = g + b"x" * ((1 - len(g)) % 4 or 4)  # an end 1 past a multiple of 4: the vector goes 3 bytes later
+    # (the length itself is zlib's, and differs between platforms: measured on Windows CI)
     (tmp_path / "g").write_bytes(original)
     noise = "".join(random.Random(1).choice("abcdefghijklmnopqrstuvwxyz0123456789") for _ in range(60_000))
     (tmp_path / "big.txt").write_bytes(_fix_list(("big", "var a=1;for", f"var a='{noise}';for")))
