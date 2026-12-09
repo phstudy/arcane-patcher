@@ -84,12 +84,12 @@ class ContentSet:
         self.localization_sha256 = localization_sha256  # the release's pins (None: every Loc file goes in)
         self._loc_ok: dict[str, bool] = {}
         self.prefix = f"content/{client}/"
-        self._zip: zipfile.ZipFile | None = None
+        self._zip: infile.InputZip | None = None
         self._file = None
         if infile.is_file(self.path):
             self._file = infile.open_input(self.path)
             try:
-                self._zip = zipfile.ZipFile(self._file)
+                self._zip = infile.InputZip(self._file, infile.display_name(self.path))
             except zipfile.BadZipFile:
                 self._file.close()
                 raise PatchError(f"--content {self.path}: not a zip file") from None
@@ -315,7 +315,7 @@ def server_supports(server_src: Path) -> bool:
 def server_zip_supports(zip_path: Path) -> bool:
     """server_supports for a server release zip, without unpacking it."""
     try:
-        with zipfile.ZipFile(zip_path) as z:
+        with infile.zip_input(zip_path) as z:
             return SERVER_MARKER in z.read(SERVER_CONFIG).decode("utf-8")
     except (OSError, KeyError, zipfile.BadZipFile):
         return False

@@ -44,7 +44,7 @@ from pathlib import Path
 
 import truststore
 
-from arcane_patcher import apksign, kit, precompile
+from arcane_patcher import apksign, infile, kit, precompile
 from arcane_patcher.patch import PatchError
 
 FROZEN = bool(getattr(sys, "frozen", False))  # running as the packaged download (PyInstaller)
@@ -210,7 +210,7 @@ def server_source(tmp: Path, emulator_zip: Path | None = None, server_dir: Path 
             ver = zip_version(pf.server)
         src_root = tmp / "server_zip"
         try:
-            with zipfile.ZipFile(zpath) as z:
+            with infile.zip_input(zpath) as z:
                 bad = [n for n in z.namelist() if n.startswith("/") or ".." in Path(n).parts]
                 if bad:
                     raise PatchError(f"{zpath}: unsafe paths in the zip: {bad[:3]}")
@@ -322,11 +322,11 @@ def build_payload(prefixes: dict[str, Path], tmp: Path, package: str, server_src
         merge_into(lib, prefix / "lib" / f"python{py_ver}",
                    lambda n: n in STDLIB_DROP or n == "__pycache__" or n.startswith("config-") or DYNLOAD_DROP.match(n))
     for wheel in pf.runtime.get("wheels", []):
-        with zipfile.ZipFile(fetch(wheel["url"], wheel["sha256"])) as z:
+        with infile.zip_input(fetch(wheel["url"], wheel["sha256"]), wheel["url"].rsplit("/", 1)[-1]) as z:
             z.extractall(site)
     for abi in prefixes:  # lz4, protobuf (upb) built for Android on each ABI
         native = tmp / f"site-native-{abi}"
-        with zipfile.ZipFile(io.BytesIO(pf.kit(kit.server_file(abi, "site-native.zip")))) as z:
+        with infile.InputZip(io.BytesIO(pf.kit(kit.server_file(abi, "site-native.zip"))), "the kit's site-native.zip") as z:
             z.extractall(native)
         merge_into(site, native)
     app = stage / "app"

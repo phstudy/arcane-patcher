@@ -261,6 +261,7 @@ def repack(src: Path, dst: Path, signer, tmp: Path, patch: bool, server: str, lo
             if name == "AndroidManifest.xml" and version_code is not None:
                 data = axml_set_version_code(zin.read(name) if data is None else data, version_code)
             if data is None:
+                zin.verify(name)  # copied as its compressed bytes: read through once, so a damaged one is named
                 w.copy(raw, e)
             else:
                 w.add(name, data, stored=e.method == 0)
@@ -845,7 +846,7 @@ def read_game_lib(inputs: Inputs) -> bytes | None:
             return z.read(GAME_LIB) if GAME_LIB in z.namelist() else None
         for m in sorted(inputs.members):
             try:
-                with z.open(m) as f, zipfile.ZipFile(f) as split:
+                with z.member_zip(m) as split:
                     if GAME_LIB in split.namelist():
                         return split.read(GAME_LIB)
             except zipfile.BadZipFile:
@@ -885,7 +886,7 @@ def check_inputs(inputs: Inputs, plan: Plan, rules: dict) -> None:
         return
     with infile.zip_input(inputs.apk) as z:
         if inputs.bundle:
-            with z.open("base.apk") as f, zipfile.ZipFile(f) as base:
+            with z.member_zip("base.apk") as base:
                 files = {n: base.read(n) for n in names}
         else:
             files = {n: z.read(n) for n in names}
@@ -957,7 +958,7 @@ def customize(tmp: Path, base_apk: Path, splits: dict[str, Path], spec: VariantS
         with infile.zip_input(base_apk) as z:
             extra["base.apk"]["resources.arsc"] = arsc_rename_package(z.read("resources.arsc"), old, package)
         for name, path in splits.items():
-            with zipfile.ZipFile(path) as z:
+            with infile.zip_input(path) as z:
                 mf = z.read("AndroidManifest.xml")
             extra.setdefault(name, {})["AndroidManifest.xml"] = axml_replace_strings(mf, {old: package})
     return extra
@@ -972,7 +973,7 @@ def input_package(inputs: Inputs) -> str:
     """The input's package name, from the binary manifest of the single / base APK."""
     with infile.zip_input(inputs.apk) as z:
         if inputs.bundle:
-            with z.open("base.apk") as f, zipfile.ZipFile(f) as base:
+            with z.member_zip("base.apk") as base:
                 mf = base.read("AndroidManifest.xml")
         else:
             mf = z.read("AndroidManifest.xml")

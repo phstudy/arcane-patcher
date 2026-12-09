@@ -28,7 +28,7 @@ import zipfile
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from arcane_patcher import __version__
+from arcane_patcher import __version__, infile
 
 FORMAT = 3  # 3: the kit and the CPython pins per server ABI (kit.SERVER_ABIS)
 # Release keys (Ed25519, raw public key, base64). Patch files signed by one of these are official.
@@ -50,7 +50,7 @@ def server_content_pins(server_zip: bytes, client: str) -> dict | None:
     import io
 
     try:
-        with zipfile.ZipFile(io.BytesIO(server_zip)) as z:
+        with infile.InputZip(io.BytesIO(server_zip), "the patch file's server release") as z:
             release = json.loads(z.read(f"content/clients/{client}.json"))
     except (KeyError, zipfile.BadZipFile, ValueError):
         return None
@@ -104,7 +104,7 @@ class PatchFile:
         if not path.is_file():
             raise PatchFileError(f"patch file {path}: not found")
         try:
-            with zipfile.ZipFile(path) as z:
+            with infile.zip_input(path) as z:
                 info = json.loads(z.read("patch.json"))
                 names = {n for n in z.namelist() if not n.endswith("/")}
                 files = info.get("files", {})
