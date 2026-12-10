@@ -312,10 +312,12 @@ def server_supports(server_src: Path) -> bool:
         return False
 
 
-def server_zip_supports(zip_path: Path) -> bool:
-    """server_supports for a server release zip, without unpacking it."""
+def server_zip_supports(release: Path | BinaryIO) -> bool:
+    """server_supports for a server release zip, without unpacking it: its path, or the zip open (the release a patch
+    file holds, read into memory)."""
     try:
-        with infile.zip_input(zip_path) as z:
+        with (infile.zip_input(release) if isinstance(release, (str, Path))
+              else infile.InputZip(release, "the patch file's server release")) as z:
             return SERVER_MARKER in z.read(SERVER_CONFIG).decode("utf-8")
     except (OSError, KeyError, zipfile.BadZipFile):
         return False

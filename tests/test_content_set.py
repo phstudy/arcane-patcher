@@ -6,6 +6,7 @@ import json
 import re
 import struct
 import subprocess
+import io
 import zipfile
 from pathlib import Path
 
@@ -264,6 +265,9 @@ def test_server_support_is_read_from_the_release(tmp_path):
     with zipfile.ZipFile(old, "w") as z:
         z.writestr(content_set.SERVER_CONFIG, "nothing")
     assert content_set.server_zip_supports(rel) and not content_set.server_zip_supports(old)
+    # the release a patch file holds, read into memory (doctor's check of the patch file's server)
+    assert content_set.server_zip_supports(io.BytesIO(rel.read_bytes()))
+    assert not content_set.server_zip_supports(io.BytesIO(old.read_bytes()))
     (tmp_path / "src/arcane_server").mkdir(parents=True)
     (tmp_path / content_set.SERVER_CONFIG).write_text("ARCANE_CONTENT_ZIP_BUNDLES", encoding="utf-8")
     assert content_set.server_supports(tmp_path)
