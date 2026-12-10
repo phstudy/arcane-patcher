@@ -202,6 +202,9 @@ public class SetupActivity extends Activity {
     private final List<TextView> warPills = new ArrayList<>(), mailPills = new ArrayList<>(),
             populationPills = new ArrayList<>();
     private TextView warHelp, mailHelp, populationHelp;
+    private final List<TextView> homePopupPills = new ArrayList<>();
+    private TextView homePopupsHelp;
+    private String selectedHomePopups;
     private String selectedPopulation;
     private int selectedWarClubs;
     private boolean selectedRewardMailOnly;
@@ -534,8 +537,9 @@ public class SetupActivity extends Activity {
         selectSpeed(selectedSpeed);
         // The other settings, under the speed in portrait and under the account card in landscape (the speed / Start
         // column has no room): the Club Conquest format (ARCANE_CLUB_WAR_CLUBS), the inbox
-        // (ARCANE_INBOX_REWARD_MAIL_ONLY) and the other players' strength (ARCANE_POPULATION_GROWTH), each a row of
-        // pill buttons in the speed's style.
+        // (ARCANE_INBOX_REWARD_MAIL_ONLY), the other players' strength (ARCANE_POPULATION_GROWTH) and the popups HOME
+        // opens on entry (ARCANE_SPECIAL_OFFER_POPUP, ARCANE_PASSHOLDER_UPSELL_POPUP), each a row of pill buttons in
+        // the speed's style.
         optionsSection = new LinearLayout(this);
         optionsSection.setOrientation(LinearLayout.VERTICAL);
         optionsSection.setVisibility(View.GONE);
@@ -551,6 +555,10 @@ public class SetupActivity extends Activity {
         populationHelp = choiceRow("Other players", new String[] {"Around me", "Around my best", "Fixed"},
                 populationPills, i -> selectPopulation(OfflineServer.POPULATION_MODES[i]));
         selectPopulation(selectedPopulation);
+        selectedHomePopups = OfflineServer.homePopups(this);
+        homePopupsHelp = choiceRow("Home popups", new String[] {"All", "No offers", "No pass", "None"},
+                homePopupPills, i -> selectHomePopups(OfflineServer.HOME_POPUPS[i]));
+        selectHomePopups(selectedHomePopups);
     }
 
     /** A heading, a row of pill buttons (added to `pills`; a tap calls `onPick` with the pill's index) and a help
@@ -620,6 +628,18 @@ public class SetupActivity extends Activity {
                         + "with you each day, and drop at once for a new or weaker account."
                 : i == 1 ? "They stay around your strongest account of the last 7 days, whichever account you play."
                 : "They keep the strength they have now.");
+    }
+
+    private void selectHomePopups(String mode) {
+        selectedHomePopups = mode;
+        int i = java.util.Arrays.asList(OfflineServer.HOME_POPUPS).indexOf(mode);
+        markPills(homePopupPills, i);
+        homePopupsHelp.setText((i == 0 ? "As in the original game: the special offer popup and, in a pass season's "
+                        + "last 3 days, the passholder pass reminder."
+                : i == 1 ? "No special offer popup; the offers are still in the store. The pass reminder stays."
+                : i == 2 ? "No passholder pass reminder; the passes are still in the store. The offer popup stays."
+                : "Neither the special offer popup nor the pass reminder; both are still in the store.")
+                + " The daily login calendar still opens until today's reward is claimed: that is where you claim it.");
     }
 
     private void selectSpeed(int speed) {
@@ -1623,6 +1643,7 @@ public class SetupActivity extends Activity {
             if (speed == OfflineServer.speed(this) && selectedWarClubs == OfflineServer.warClubs(this)
                     && selectedRewardMailOnly == OfflineServer.rewardMailOnly(this)
                     && selectedPopulation.equals(OfflineServer.population(this))
+                    && selectedHomePopups.equals(OfflineServer.homePopups(this))
                     && choice.equals(currentId)) {
                 backToGame();  // nothing changed
                 return;
@@ -1636,6 +1657,7 @@ public class SetupActivity extends Activity {
             OfflineServer.setWarClubs(this, selectedWarClubs);
             OfflineServer.setRewardMailOnly(this, selectedRewardMailOnly);
             OfflineServer.setPopulation(this, selectedPopulation);
+            OfflineServer.setHomePopups(this, selectedHomePopups);
             OfflineServer.setRestartAccount(this, choice);
             new Thread(() -> RestartActivity.restartToSetup(this), "arcane-offline-restart").start();
             return;
@@ -1644,6 +1666,7 @@ public class SetupActivity extends Activity {
         OfflineServer.setWarClubs(this, selectedWarClubs);
         OfflineServer.setRewardMailOnly(this, selectedRewardMailOnly);
         OfflineServer.setPopulation(this, selectedPopulation);
+        OfflineServer.setHomePopups(this, selectedHomePopups);
         starting = true;
         start.setEnabled(false);
         setAccountControlsEnabled(false);

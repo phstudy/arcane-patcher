@@ -32,7 +32,8 @@ import java.util.Map;
 /**
  * The game server embedded in the offline build: `python -m arcane_server` as a child process on 127.0.0.1. It is the
  * same server as the hosted one; only its settings (ARCANE_HOST, ARCANE_PORT, ARCANE_DATA_DIR, ARCANE_CLIENT, ARCANE_DB, ARCANE_GAME_SPEED, ARCANE_CLUB_WAR_CLUBS, ARCANE_POPULATION_GROWTH,
- * ARCANE_ACCOUNT_PICKER, ARCANE_CLIENT_PACKAGE) differ. In a build with BATTLE_SERVER_ASSET the server also runs its
+ * ARCANE_ACCOUNT_PICKER, ARCANE_CLIENT_PACKAGE, ARCANE_INBOX_REWARD_MAIL_ONLY, ARCANE_SPECIAL_OFFER_POPUP,
+ * ARCANE_PASSHOLDER_UPSELL_POPUP) differ. In a build with BATTLE_SERVER_ASSET the server also runs its
  * battle server as its own child process on that port, so battles against other players play in the game's own
  * battle engine on the phone (ARCANE_BATTLE_CHILD, ARCANE_BATTLE_SERVER, ARCANE_BATTLE_SECRET, ARCANE_ENGINE_CMD).
  *
@@ -83,6 +84,12 @@ public final class OfflineServer {
      *  "off" (they keep their strength). */
     static final String POPULATION_KEY = "population_growth";
     static final String[] POPULATION_MODES = {"current", "strongest", "off"};
+    /** Which popups HOME may open on entry (config.Toggles special_offer_popup -> ARCANE_SPECIAL_OFFER_POPUP,
+     *  passholder_upsell_popup -> ARCANE_PASSHOLDER_UPSELL_POPUP): "all" (the default, as the original), "no_offers",
+     *  "no_pass" or "none". The daily login calendar has no switch: it opens while today's reward is unclaimed, the
+     *  same state that lets it be claimed. */
+    static final String HOME_POPUPS_KEY = "home_popups";
+    static final String[] HOME_POPUPS = {"all", "no_offers", "no_pass", "none"};
     /** ServerProvider's start waits this long for the setup screen to take over (it then starts after the choice). */
     static final long PROVIDER_START_DELAY_MS = 1500;
 
@@ -96,6 +103,7 @@ public final class OfflineServer {
     private static volatile String runningServer;  // the server version the running process was started with
     private static final ServerRuntime.Health health = new ServerRuntime.Health();
     private static volatile Thread watcherThread;  // (for retryNow: out of the back-off sleep)
+    private static volatile String runningHomePopups;
     private static volatile boolean restartNow;
     private static volatile boolean held;
     private static volatile boolean gameLaunched;
@@ -186,10 +194,22 @@ public final class OfflineServer {
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(POPULATION_KEY, mode).apply();
     }
 
-    /** True if the running server has the chosen settings (speed, Club Conquest size, inbox, population). */
+    /** The chosen home popups (one of HOME_POPUPS, default "all"). */
+    public static String homePopups(Context ctx) {
+        String m = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(HOME_POPUPS_KEY, HOME_POPUPS[0]);
+        for (String known : HOME_POPUPS) if (known.equals(m)) return known;
+        return HOME_POPUPS[0];
+    }
+
+    public static void setHomePopups(Context ctx, String mode) {
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(HOME_POPUPS_KEY, mode).apply();
+    }
+
+    /** True if the running server has the chosen settings (speed, Club Conquest size, inbox, population, popups). */
     private static boolean runningAsChosen(Context ctx) {
         return runningSpeed == speed(ctx) && runningWarClubs == warClubs(ctx)
                 && runningRewardMailOnly == rewardMailOnly(ctx) && population(ctx).equals(runningPopulation)
+                && homePopups(ctx).equals(runningHomePopups)
                 && serverVersion(ctx).equals(runningServer);
     }
 
@@ -448,6 +468,11 @@ public final class OfflineServer {
         env.put("ARCANE_INBOX_REWARD_MAIL_ONLY", runningRewardMailOnly ? "1" : "0");
         runningPopulation = population(ctx);
         env.put("ARCANE_POPULATION_GROWTH", runningPopulation);
+        runningHomePopups = homePopups(ctx);
+        boolean offers = runningHomePopups.equals("all") || runningHomePopups.equals("no_pass");
+        boolean pass = runningHomePopups.equals("all") || runningHomePopups.equals("no_offers");
+        env.put("ARCANE_SPECIAL_OFFER_POPUP", offers ? "1" : "0");
+        env.put("ARCANE_PASSHOLDER_UPSELL_POPUP", pass ? "1" : "0");
         // the setup screen's account picker (/offline/accounts)
         env.put("ARCANE_CLIENT_PACKAGE", ctx.getPackageName());  // the News page's links open this app
         env.put("ARCANE_ACCOUNT_PICKER", "1");
