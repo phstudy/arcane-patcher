@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from arcane_patcher import content_set, offline, patch
+from arcane_patcher import content_set, kit, offline, patch
 
 
 class _NoSet:
@@ -29,8 +29,10 @@ class _NoSet:
         return []
 
 
-def _release_zip(path: Path, marker: str = "1") -> Path:
+def _release_zip(path: Path, marker: str = "1", engine_host: bool = True) -> Path:
     with zipfile.ZipFile(path, "w") as z:
+        if engine_host:  # the x86_64 runtime's battle engine host (kit.ServerAbi.cas_jit_member)
+            z.writestr("native/android-x64/cas_jit", f"cas_jit {marker}")
         z.writestr("src/arcane_server/__init__.py", "")
         z.writestr("src/arcane_server/__main__.py", f"# release {marker}\n")
         z.writestr("src/arcane_server/__pycache__/x.cpython-314.pyc", b"stale")
@@ -69,6 +71,31 @@ def test_offline_uses_the_patch_files_server(tmp_path, monkeypatch):
     assert (src / "content/clients/v29.json").is_file() and (src / "proto/serverproto.proto").is_file()
     assert not (src / "src/arcane_server/__pycache__").exists() and not (src / "content/.content_validated.json").exists()
     assert offline.embedded_version(src) == "0.1.0"  # from the release's name in the patch file
+    assert offline.cas_jit_host(src, kit.SERVER_ABIS["x86_64"]) == b"cas_jit 1"
+
+
+def test_a_server_without_the_engine_host_names_what_is_needed(tmp_path):
+    """The x86_64 runtime's battle engine host comes from the server release (the APK's copy is the one that runs):
+    a release without it, or a checkout that has not built it, stops the build saying what to use instead."""
+    old = _release_zip(tmp_path / "arcane-server-android-0.12.1.zip", engine_host=False)
+    with pytest.raises(SystemExit, match=r"release 0\.12\.1 has no native/android-x64/cas_jit .*release later than "
+                                         + offline.LAST_SERVER_WITHOUT_ENGINE_HOSTS.replace(".", r"\.")):
+        offline.server_source(tmp_path / "w1", emulator_zip=old)
+    checkout = tmp_path / "server"
+    with zipfile.ZipFile(old) as z:
+        z.extractall(checkout)
+    with pytest.raises(SystemExit, match=r"build\.py host --android x86_64"):
+        offline.server_source(tmp_path / "w2", server_dir=checkout)
+    _checkout_engine_host(checkout)
+    assert offline.cas_jit_host(offline.server_source(tmp_path / "w3", server_dir=checkout),
+                                kit.SERVER_ABIS["x86_64"]) == b"built cas_jit"
+
+
+def _checkout_engine_host(checkout: Path) -> None:
+    """A server checkout's built x86_64 engine host (arcane-server native/cas_jit/build.py host --android x86_64)."""
+    f = checkout / "native/cas_jit/out/android-x64/cas_jit"
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_bytes(b"built cas_jit")
 
 
 def test_patch_file_without_a_server_says_so(tmp_path, patch_file):
@@ -137,6 +164,7 @@ def test_server_dir_override(tmp_path, monkeypatch):
     (checkout / "content").mkdir()
     (checkout / "content/a.json").write_text("{}", encoding="utf-8")
     (checkout / "proto").mkdir()
+    _checkout_engine_host(checkout)
     src = offline.server_source(tmp_path / "w", server_dir=checkout)
     assert (src / "src/arcane_server/__main__.py").read_text(encoding="utf-8") == "# checkout\n" and (src / "content/a.json").is_file()
     # a release zip given as --emulator-zip (development: not checked against the lock)
@@ -226,9 +254,11 @@ def test_runtimes_table_lists_every_runtime_for_the_launcher():
     from arcane_patcher import kit
 
     lines = offline.runtimes_table().decode().splitlines()
-    assert lines == ["arm64 libarcanepython.so arm64-v8a,armeabi-v7a,armeabi",
-                     "x86_64 libarcanepython_x86_64.so x86_64,x86"]
+    assert lines == ["arm64 libarcanepython.so arm64-v8a,armeabi-v7a,armeabi native:{lib}/libcas-battle.so",
+                     "x86_64 libarcanepython_x86_64.so x86_64,x86 {lib}/libcas_jit_x86_64.so {lib}/libcas-battle.so"]
     assert [line.split()[0] for line in lines] == list(kit.SERVER_ABIS)
+    # the runtimes that run the engine in cas_jit are the ones the server release builds it for (Android x86_64)
+    assert [a.cas_jit_member for a in kit.SERVER_ABIS.values() if a.cas_jit] == ["native/android-x64/cas_jit"]
 
 
 def test_server_runtimes_of_every_abi_go_into_the_games_abi_folder(tmp_path, monkeypatch, patch_file):
@@ -247,6 +277,8 @@ def test_server_runtimes_of_every_abi_go_into_the_games_abi_folder(tmp_path, mon
 
     monkeypatch.setattr(offline, "python_prefix", prefix)
     monkeypatch.setattr(offline, "build_payload", lambda prefixes, *a: seen.update(abis=list(prefixes)) or b"payload")
+    (tmp_path / "native/android-x64").mkdir(parents=True)  # what server_source() carries from the server release
+    (tmp_path / "native/android-x64/cas_jit").write_bytes(b"cas_jit x86_64")
     base, native = offline.build_runtime(tmp_path / "w", "com.example.game.offline", tmp_path, patch_file)
     assert seen["abis"] == list(kit.SERVER_ABIS)
     assert base[offline.RUNTIMES_ASSET] == offline.runtimes_table()
@@ -255,7 +287,9 @@ def test_server_runtimes_of_every_abi_go_into_the_games_abi_folder(tmp_path, mon
     base, _ = offline.build_runtime(tmp_path / "w2", "com.example.game.offline", tmp_path, patch_file)
     assert base[offline.SERVER_VERSION_ASSET] == b"0.3.2"
     assert set(native) == {f"lib/arm64-v8a/{a.lib(so)}" for a in kit.SERVER_ABIS.values()
-                           for so in [offline.LAUNCHER, *offline.native_libs("3.14")]}
+                           for so in [offline.LAUNCHER, *offline.native_libs("3.14")]} | {
+        "lib/arm64-v8a/libcas_jit_x86_64.so"}  # the x86_64 runtime's battle engine host (its engine command)
+    assert native["lib/arm64-v8a/libcas_jit_x86_64.so"] == b"cas_jit x86_64"
     assert native["lib/arm64-v8a/libarcanepython.so"] == b"kit:arm64/libarcanepython.so"
     assert native["lib/arm64-v8a/libarcanepython_x86_64.so"] == b"kit:x86_64/libarcanepython.so"
     assert native["lib/arm64-v8a/libpython3.14.so"] == b"arm64:libpython3.14.so"

@@ -276,7 +276,7 @@ def test_variants(tmp_path, patch_file):
     only offline."""
     specs = {v: patch.variant_spec(patch_file, v) for v in patch.VARIANT_NAMES}
     assert {v: s.label for v, s in specs.items()} == {"offline": "Arcane Offline", "multi": "Multiplayer"}
-    assert {v: s.lib_sets for v, s in specs.items()} == {"offline": ("local_battles", "publisher_services"),
+    assert {v: s.lib_sets for v, s in specs.items()} == {"offline": ("publisher_services",),
                                                         "multi": ("publisher_services",)}
     assert {v: s.dex_sets for v, s in specs.items()} == {"offline": ("analytics_upload", "third_party"),
                                                         "multi": ("analytics_upload", "third_party")}
@@ -289,6 +289,29 @@ def test_variants(tmp_path, patch_file):
         patch.patch(apk, tmp_path / "o.apk", "single", ks, None, env={}, patch_file=patch_file)
     with pytest.raises(SystemExit, match="for the offline variant"):
         patch.patch(apk, tmp_path / "o.apk", "multi", ks, None, server_dir=tmp_path, env={}, patch_file=patch_file)
+
+
+def test_the_offline_build_runs_its_own_battle_server_on_the_next_port(tmp_path, monkeypatch, patch_file):
+    """The offline client plays its battles against other players on a battle server (its variant has no local-battle
+    lib set), so the phone runs one: the server's child on the port after the server's (OfflineServer reads the
+    asset). A variant that applies the lib set gets none; which one it is follows from the patch file's variants."""
+    from arcane_patcher import kit, offline
+
+    assert patch.LOCAL_BATTLES in rulesgen.LIB_SETS
+    assert patch.runs_battle_server(patch.options_plan(patch.variant_spec(patch_file, "offline")))
+    assert not patch.runs_battle_server(patch.plan_for([patch.LOCAL_BATTLES, "publisher_services"], {}))
+    monkeypatch.setattr(offline, "build_runtime", lambda *a: ({"classes.dex": b"dex"}, {}))
+    monkeypatch.setattr(patch, "next_dex_name", lambda apk: "classes9.dex")
+    args = (tmp_path, tmp_path, "http://127.0.0.1:28080", "p", tmp_path, patch_file)
+    base = patch.offline_entries(*args, battle_server=True)["base.apk"]
+    assert base["assets/arcane_offline/port"] == b"28080"
+    assert base[patch.OFFLINE_BATTLE_SERVER_ASSET] == b"28081"
+    assert patch.OFFLINE_BATTLE_SERVER_ASSET not in patch.offline_entries(*args, battle_server=False)["base.apk"]
+    with pytest.raises(SystemExit, match="the battle server takes the next port"):
+        patch.offline_entries(tmp_path, tmp_path, "http://127.0.0.1:65535", "p", tmp_path, patch_file,
+                              battle_server=True)
+    java = (kit.ANDROID_DIR / "offline/java/arcane/offline/OfflineServer.java").read_text(encoding="utf-8")
+    assert patch.OFFLINE_BATTLE_SERVER_ASSET == "assets/" + re.search(r'BATTLE_SERVER_ASSET = "([^"]+)"', java).group(1)
 
 
 def test_option_sets():

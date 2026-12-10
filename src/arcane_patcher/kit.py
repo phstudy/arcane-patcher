@@ -39,18 +39,39 @@ class ServerAbi:
     triple: str  # the NDK compiler's target and CPython's extension-module tag
     device_abis: tuple[str, ...]  # the Android ABIs (Build.SUPPORTED_ABIS) this runtime runs on natively
     lib_suffix: str  # its files in the APK's lib folder: libpython3.14<suffix>.so, ...
+    platform: str  # the server release's name for Android on this CPU (its native builds: native/<platform>/)
+    # The battle server (the server's child, OfflineServer) runs the game's arm64 battle engine (ENGINE_LIB). True:
+    # in cas_jit, the engine host the server release builds for this CPU (CAS_JIT_MEMBER), shipped as lib(CAS_JIT);
+    # False: the engine library loads into the server's own Python as is (the runtime is arm64 itself).
+    cas_jit: bool = False
 
     def lib(self, name: str) -> str:
         """The APK file name of this runtime's library `name` (lib*.so: the package manager extracts only those)."""
         return name.removesuffix(".so") + self.lib_suffix + ".so"
+
+    @property
+    def engine(self) -> str:
+        """The battle server's engine command on this runtime (ARCANE_ENGINE_CMD; {lib}: the app's nativeLibraryDir)."""
+        if not self.cas_jit:
+            return "native:{lib}/" + ENGINE_LIB
+        return f"{{lib}}/{self.lib(CAS_JIT)} {{lib}}/{ENGINE_LIB}"
+
+    @property
+    def cas_jit_member(self) -> str:
+        """Where a server release zip holds this runtime's cas_jit (arcane-server tools/android_package.py)."""
+        return f"native/{self.platform}/cas_jit"
+
+
+ENGINE_LIB = "libcas-battle.so"  # the game's battle engine, in its own arm64 lib folder (so in nativeLibraryDir)
+CAS_JIT = "libcas_jit.so"  # a runtime's cas_jit in the APK, named by ServerAbi.lib (lib*.so is what gets extracted)
 
 
 # The one list of server ABIs: the kit (kitbuild), the runtime pins (patchdata/runtime.json "cpython_android"), the
 # APK's runtimes (offline.build_runtime) and the launcher's table of them (offline.RUNTIMES_ASSET) all follow it; a
 # test checks the pins and the kit cover exactly these. The first is the one used on a device whose ABIs none lists.
 SERVER_ABIS = {a.name: a for a in (
-    ServerAbi("arm64", "aarch64-linux-android", ("arm64-v8a", "armeabi-v7a", "armeabi"), ""),
-    ServerAbi("x86_64", "x86_64-linux-android", ("x86_64", "x86"), "_x86_64"),
+    ServerAbi("arm64", "aarch64-linux-android", ("arm64-v8a", "armeabi-v7a", "armeabi"), "", "android-arm64"),
+    ServerAbi("x86_64", "x86_64-linux-android", ("x86_64", "x86"), "_x86_64", "android-x64", cas_jit=True),
 )}
 SERVER_FILES = ("libarcanepython.so", "site-native.zip")  # built once per server ABI
 

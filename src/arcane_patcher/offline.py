@@ -8,13 +8,18 @@ The offline variant is the game APK with the game server inside, run on the phon
          as its project root: app/src/arcane_server, app/content, app/proto), assets/arcane_offline/build_id,
          (assets/arcane_content/content.json, the client release it serves: patch.py, every variant)
          assets/arcane_offline/runtimes (OfflineServer's table of the server runtimes, RUNTIMES_ASSET)
+         (assets/arcane_offline/port and, in a build whose client plays battles against other players on a battle
+         server, assets/arcane_offline/battle_server: patch.offline_entries)
   arm64: lib/arm64-v8a/: one server runtime per kit.SERVER_ABIS entry, each under its own names (ServerAbi.lib):
          libarcanepython.so (interpreter executable), libpython3.14.so, lib*_python.so for arm64 (phones),
-         libarcanepython_x86_64.so, libpython3.14_x86_64.so, ... for x86_64 (PC emulators; see GAME_ABI_LIB_DIR)
+         libarcanepython_x86_64.so, libpython3.14_x86_64.so, ... for x86_64 (PC emulators; see GAME_ABI_LIB_DIR),
+         and libcas_jit_x86_64.so, the x86_64 runtime's battle engine host (from the server release: ServerAbi.cas_jit)
 The server inside is the released server, unchanged (`python -m arcane_server`); OfflineServer only sets its settings
 (ARCANE_HOST, ARCANE_PORT, ARCANE_DATA_DIR, ARCANE_CLIENT, ARCANE_DB, ARCANE_GAME_SPEED, ARCANE_CLUB_WAR_CLUBS,
 ARCANE_INBOX_REWARD_MAIL_ONLY, ARCANE_ACCOUNT_PICKER, ARCANE_CLIENT_PACKAGE, ...). It runs its content checks itself
-on its first start with the imported game data.
+on its first start with the imported game data. With the battle-server asset it also runs its battle server as its
+own child process (ARCANE_BATTLE_CHILD, ARCANE_BATTLE_SERVER, ARCANE_BATTLE_SECRET), playing the game's own battle
+engine (ARCANE_ENGINE_CMD: the runtime's ServerAbi.engine).
 
 Everything comes from the patch file (patchfile.py): the server release (server/<name>.zip; for development
 `--emulator-zip PATH` or `--server-dir PATH` replace it), the kit (the launcher's dex, the interpreter executable, lz4
@@ -222,8 +227,40 @@ def server_source(tmp: Path, emulator_zip: Path | None = None, server_dir: Path 
     ign = shutil.ignore_patterns("__pycache__", "*.pyc", ".*")  # .*: hidden files (.DS_Store, stamps)
     for d in SERVER_TREE:
         shutil.copytree(src_root / d, out / d, ignore=ign)
+    for abi in kit.SERVER_ABIS.values():  # the engine hosts, next to SERVER_TREE (not in the payload: cas_jit_host)
+        if abi.cas_jit:
+            host = out / abi.cas_jit_member
+            host.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(_cas_jit_source(src_root, abi, ver, from_checkout=server_dir is not None), host)
     (out / SERVER_VERSION_FILE).write_text(ver + "\n", encoding="utf-8")
     return out
+
+
+# The last arcane-server release whose zip has no engine hosts (ServerAbi.cas_jit_member): the offline variant's battle
+# server needs a later one.
+LAST_SERVER_WITHOUT_ENGINE_HOSTS = "0.13.4"
+
+
+def _cas_jit_source(src_root: Path, abi: kit.ServerAbi, ver: str, from_checkout: bool) -> Path:
+    """The server's cas_jit for `abi`: the release zip's member, or a checkout's build output."""
+    if from_checkout:  # arcane-server native/cas_jit/build.py writes out/<platform>/
+        f = src_root / "native" / "cas_jit" / "out" / abi.platform / "cas_jit"
+        if not f.is_file():
+            raise PatchError(f"--server-dir {src_root}: no cas_jit for the {abi.name} server runtime at {f} (the "
+                             "battle engine's host on PC emulators); build it there with `python native/cas_jit/"
+                             f"build.py guest && python native/cas_jit/build.py host --android {abi.name}`")
+        return f
+    f = src_root / abi.cas_jit_member
+    if not f.is_file():
+        raise PatchError(f"the server release {ver} has no {abi.cas_jit_member} (the battle engine's host for the "
+                         f"{abi.name} server runtime, on PC emulators); the offline variant needs an arcane-server "
+                         f"release later than {LAST_SERVER_WITHOUT_ENGINE_HOSTS}, which ships it")
+    return f
+
+
+def cas_jit_host(server_src: Path, abi: kit.ServerAbi) -> bytes:
+    """The cas_jit for `abi` that server_source() put next to the server tree `server_src`."""
+    return (server_src / abi.cas_jit_member).read_bytes()
 
 
 def embedded_version(server_src: Path) -> str:
@@ -245,13 +282,14 @@ def embedded_version(server_src: Path) -> str:
 # process the app starts (the shell read an arm64 executable as a script: "syntax error").
 GAME_ABI_LIB_DIR = "lib/arm64-v8a"
 # OfflineServer's table of the runtimes, one line each in SERVER_ABIS order (the first is its default):
-#   <name> <interpreter file name> <Android ABIs it runs on, comma-separated>
+#   <name> <interpreter file name> <Android ABIs it runs on, comma-separated> <battle engine command (ServerAbi.engine)>
 RUNTIMES_ASSET = "assets/arcane_offline/runtimes"
 LAUNCHER = "libarcanepython.so"
 
 
 def runtimes_table() -> bytes:
-    return "".join(f"{a.name} {a.lib(LAUNCHER)} {','.join(a.device_abis)}\n" for a in kit.SERVER_ABIS.values()).encode()
+    return "".join(f"{a.name} {a.lib(LAUNCHER)} {','.join(a.device_abis)} {a.engine}\n"
+                   for a in kit.SERVER_ABIS.values()).encode()
 
 
 def cpython_pin(runtime: dict, abi: str) -> dict:
@@ -356,6 +394,8 @@ def build_runtime(tmp: Path, package: str, server_src: Path, pf) -> tuple[dict[s
         native[f"{GAME_ABI_LIB_DIR}/{abi.lib(LAUNCHER)}"] = pf.kit(kit.server_file(name, LAUNCHER))
         for so in native_libs(pf.runtime.get("python", PY_VER)):
             native[f"{GAME_ABI_LIB_DIR}/{abi.lib(so)}"] = (prefixes[name] / "lib" / so).read_bytes()
+        if abi.cas_jit:  # the APK's copy is the one used: a downloaded server update cannot exec its own
+            native[f"{GAME_ABI_LIB_DIR}/{abi.lib(kit.CAS_JIT)}"] = cas_jit_host(server_src, abi)
     print(f"embedded server runtimes ({', '.join(kit.SERVER_ABIS)}): payload {len(payload) >> 20} MB "
           f"(build {base['assets/arcane_offline/build_id'].decode()})")
     return base, native

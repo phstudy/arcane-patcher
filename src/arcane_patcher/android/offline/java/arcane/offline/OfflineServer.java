@@ -32,7 +32,9 @@ import java.util.Map;
 /**
  * The game server embedded in the offline build: `python -m arcane_server` as a child process on 127.0.0.1. It is the
  * same server as the hosted one; only its settings (ARCANE_HOST, ARCANE_PORT, ARCANE_DATA_DIR, ARCANE_CLIENT, ARCANE_DB, ARCANE_GAME_SPEED, ARCANE_CLUB_WAR_CLUBS, ARCANE_POPULATION_GROWTH,
- * ARCANE_ACCOUNT_PICKER, ARCANE_CLIENT_PACKAGE) differ.
+ * ARCANE_ACCOUNT_PICKER, ARCANE_CLIENT_PACKAGE) differ. In a build with BATTLE_SERVER_ASSET the server also runs its
+ * battle server as its own child process on that port, so battles against other players play in the game's own
+ * battle engine on the phone (ARCANE_BATTLE_CHILD, ARCANE_BATTLE_SERVER, ARCANE_BATTLE_SECRET, ARCANE_ENGINE_CMD).
  *
  * Game speed (the server's game clock, clock.py: everything time-based runs N times faster): chosen on the setup screen before every launch and kept in the
  * app's preferences. The setup screen starts the server at the saved speed right away (it lists the accounts to pick
@@ -57,6 +59,14 @@ public final class OfflineServer {
     public static final String TAG = "ArcaneOffline";
     /** Written by the patcher for the offline variant (the game's bootstrap_config). */
     static final String PORT_ASSET = "arcane_offline/port";
+    /**
+     * The battle server's port, in a build whose client plays its battles against other players on a battle server
+     * (the patcher's patch.OFFLINE_BATTLE_SERVER_ASSET): the server runs it as its own child process, with the battle
+     * engine of the runtime that runs (ServerRuntime.engine).
+     */
+    static final String BATTLE_SERVER_ASSET = "arcane_offline/battle_server";
+    /** The secret the server and its battle server share: new for every app process. */
+    private static final String BATTLE_SECRET = newSecret();
 
     private static volatile int port;
 
@@ -441,6 +451,13 @@ public final class OfflineServer {
         // the setup screen's account picker (/offline/accounts)
         env.put("ARCANE_CLIENT_PACKAGE", ctx.getPackageName());  // the News page's links open this app
         env.put("ARCANE_ACCOUNT_PICKER", "1");
+        String battlePort = battlePort(ctx);
+        if (!battlePort.isEmpty()) {
+            env.put("ARCANE_BATTLE_CHILD", "1");
+            env.put("ARCANE_BATTLE_SERVER", ":" + battlePort);
+            env.put("ARCANE_BATTLE_SECRET", BATTLE_SECRET);
+            env.put("ARCANE_ENGINE_CMD", r.engineCommand(libDir));
+        }
         pb.directory(baseDir(ctx));
         pb.redirectErrorStream(true);
         pb.redirectOutput(ProcessBuilder.Redirect.appendTo(logFile(ctx)));
@@ -452,6 +469,23 @@ public final class OfflineServer {
     /** Where the content set is in the APK (AppContent: the same places as asset paths under "assets/"). */
     static final String BUNDLED_ROOT = "assets/" + AppContent.SET_ROOT;
     static final String BUNDLED_BUNDLES = "assets/" + AppContent.BUNDLES;
+    /** The battle server's port, or "" in a build without one (BATTLE_SERVER_ASSET). */
+    private static String battlePort(Context ctx) {
+        try {
+            return readAll(ctx.getAssets().open(BATTLE_SERVER_ASSET)).trim();
+        } catch (IOException e) {
+            return "";
+        }
+    }
+
+    private static String newSecret() {
+        byte[] b = new byte[24];
+        new java.security.SecureRandom().nextBytes(b);
+        StringBuilder out = new StringBuilder();
+        for (byte x : b) out.append(String.format(java.util.Locale.ROOT, "%02x", x));
+        return out.toString();
+    }
+
     static int port(Context ctx) {
         if (port == 0) {
             try {

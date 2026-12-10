@@ -23,7 +23,7 @@ import os
 import zipfile
 from pathlib import Path
 
-from arcane_patcher import __version__, kit, patchfile
+from arcane_patcher import __version__, infile, kit, patchfile
 
 ROOT = Path(__file__).resolve().parents[2]
 DATA = ROOT / "patchdata"
@@ -49,6 +49,21 @@ def _server(server_zip: Path | None, pinned: bool) -> tuple[str, bytes] | None:
         path = offline.fetch(pin.url, pin.sha256, f"arcane-server-{pin.version or pin.sha256[:12]}.zip")
         return f"server/arcane-server-{pin.version or pin.sha256[:12]}.zip", path.read_bytes()
     return None
+
+
+def _check_engine_hosts(name: str, data: bytes) -> None:
+    """The server release has the battle engine host of every runtime that needs one (offline.server_source would
+    refuse it at every offline build otherwise)."""
+    from arcane_patcher import offline
+
+    try:
+        with infile.InputZip(io.BytesIO(data), name) as z:
+            names = set(z.namelist())
+    except zipfile.BadZipFile:
+        raise ReleaseError(f"{name}: not a zip file") from None
+    if missing := [a.cas_jit_member for a in kit.SERVER_ABIS.values() if a.cas_jit and a.cas_jit_member not in names]:
+        raise ReleaseError(f"{name}: no {', '.join(missing)} (the battle engine's host on PC emulators); pin an "
+                           f"arcane-server release later than {offline.LAST_SERVER_WITHOUT_ENGINE_HOSTS}")
 
 
 def source(version: str | None = None) -> dict:
@@ -97,6 +112,7 @@ def contents(server_zip: Path | None = None, pinned_server: bool = False, data: 
     client = json.loads((data / "content.json").read_text(encoding="utf-8"))["client"]
     content = {"client": client}
     if server:
+        _check_engine_hosts(*server)
         content = patchfile.server_content_pins(server[1], client)
         if content is None:
             raise ReleaseError(f"{server[0]}: no content/clients/{client}.json (the content pins come from the server "

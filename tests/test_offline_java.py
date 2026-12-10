@@ -43,6 +43,14 @@ def test_runtime_follows_the_devices_cpu(classes, abis, forced, order):
     assert run(classes, "order", TABLE, abis, forced) == [order]
 
 
+def test_the_battle_engine_runs_natively_on_arm64_and_in_cas_jit_on_x86_64(classes):
+    """ARCANE_ENGINE_CMD per runtime, from the APK's table: arm64 loads the game's engine into the server's Python,
+    x86_64 runs it in the engine host the APK carries (both in the app's nativeLibraryDir)."""
+    lib = "/data/app/x/lib/arm64"
+    assert run(classes, "engine", TABLE, "arm64", lib) == [f"native:{lib}/libcas-battle.so"]
+    assert run(classes, "engine", TABLE, "x86_64", lib) == [f"{lib}/libcas_jit_x86_64.so {lib}/libcas-battle.so"]
+
+
 def test_a_runtime_that_starts_is_kept(classes):
     assert run(classes, "start", TABLE, "ok") == [
         "server runtime arm64: starting libarcanepython.so", "server runtime arm64: running", "runtime arm64"]

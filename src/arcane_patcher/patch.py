@@ -22,6 +22,7 @@ Variants (the patch file's "variants"):
            opens the game. Package: input + ".offline", label "Arcane Offline". The server runs on the device's own CPU:
            the APK carries a server runtime for arm64 (phones) and one for x86_64 (PC emulators, which run the arm64
            game through ARM translation that does not cover the server process it starts); the launcher picks one.
+           The server runs its battle server as its child for battles against other players (runs_battle_server).
   multi    the server is chosen on the phone at every launch (typed, scanned from a server's join page QR code, or
            opened as the link arcane://connect?url=...); the game talks to a loopback proxy that forwards to it.
            Package: input + ".multiplayer", label "Multiplayer".
@@ -687,15 +688,33 @@ def multiplayer_entries(base_apk: Path, server: str, pf) -> dict[str, bytes]:
     return {next_dex_name(base_apk): pf.kit("multiplayer.dex"), "assets/arcane_multiplayer/port": str(port).encode()}
 
 
-def offline_entries(base_apk: Path, tmp: Path, server: str, package: str, server_src: Path,
-                    pf) -> dict[str, dict[str, bytes]]:
-    """Entries to add / replace per split for the offline variant (`package`: the installed package name)."""
+# The game's battles against other players start on a battle server unless the client plays them itself (this lib
+# set). An offline build whose variant does not apply it gets OFFLINE_BATTLE_SERVER_ASSET: its server then runs its
+# own battle server as a child process on that port, the one after the server's (OfflineServer.BATTLE_SERVER_ASSET).
+LOCAL_BATTLES = "local_battles"
+OFFLINE_BATTLE_SERVER_ASSET = "assets/arcane_offline/battle_server"
+
+
+def runs_battle_server(plan: Plan) -> bool:
+    """An offline build with `plan` runs a battle server on the phone (its client does not play those battles itself:
+    the variant's lib sets in the patch file decide, there is no switch of its own)."""
+    return LOCAL_BATTLES not in plan.lib
+
+
+def offline_entries(base_apk: Path, tmp: Path, server: str, package: str, server_src: Path, pf,
+                    battle_server: bool) -> dict[str, dict[str, bytes]]:
+    """Entries to add / replace per split for the offline variant (`package`: the installed package name;
+    `battle_server`: the phone runs a battle server for the client's battles against other players)."""
     from arcane_patcher import offline
 
     port = loopback_port(server)
+    if battle_server and port >= 65535:
+        raise PatchError(f"{server}: the battle server takes the next port; use a port below 65535")
     base, arm64 = offline.build_runtime(tmp, package, server_src, pf)
     base[next_dex_name(base_apk)] = base.pop("classes.dex")
     base["assets/arcane_offline/port"] = str(port).encode()
+    if battle_server:
+        base[OFFLINE_BATTLE_SERVER_ASSET] = str(port + 1).encode()
     return {"base.apk": base, EMBED_ABI_SPLIT: arm64}
 
 
@@ -937,7 +956,8 @@ def customize(tmp: Path, base_apk: Path, splits: dict[str, Path], spec: VariantS
     text, arsc = manifest_text(base_apk)
     old = manifest_package(text)
     if spec.kind == "offline":
-        for name, entries in offline_entries(base_apk, tmp, server, package, server_src, pf).items():
+        for name, entries in offline_entries(base_apk, tmp, server, package, server_src, pf,
+                                             battle_server=runs_battle_server(plan)).items():
             extra.setdefault(name, {}).update(entries)
     elif spec.kind == "multiplayer":
         extra["base.apk"].update(multiplayer_entries(base_apk, server, pf))

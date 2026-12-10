@@ -19,7 +19,8 @@ import java.util.regex.Pattern;
 /**
  * A server runtime of the offline build: an interpreter executable (with its libraries) for one CPU. The APK carries
  * one per entry of the patcher's kit.SERVER_ABIS, all in the game's ABI folder under their own names, listed in the
- * asset RUNTIMES (one line each: name, interpreter file name, the Android ABIs it runs on natively).
+ * asset RUNTIMES (one line each: name, interpreter file name, the Android ABIs it runs on natively, and the rest of the
+ * line the battle server's engine command on it, kit.ServerAbi.engine).
  *
  * The runtime is chosen from the device's real CPU (Build.SUPPORTED_ABIS, in the device's order of preference), not
  * from the app process: an x86_64 PC emulator runs the arm64 game through ARM translation, which does not cover the
@@ -37,11 +38,19 @@ final class ServerRuntime {
     final String name;
     final String executable;
     final List<String> deviceAbis;
+    /** The battle server's engine command on this runtime; "{lib}" stands for the app's nativeLibraryDir. */
+    final String engine;
 
-    ServerRuntime(String name, String executable, List<String> deviceAbis) {
+    ServerRuntime(String name, String executable, List<String> deviceAbis, String engine) {
         this.name = name;
         this.executable = executable;
         this.deviceAbis = deviceAbis;
+        this.engine = engine;
+    }
+
+    /** ARCANE_ENGINE_CMD for the battle server on this runtime, with the app's nativeLibraryDir `libDir`. */
+    String engineCommand(String libDir) {
+        return engine.replace("{lib}", libDir);
     }
 
     @Override
@@ -53,9 +62,9 @@ final class ServerRuntime {
     static List<ServerRuntime> parse(String table) {
         List<ServerRuntime> out = new ArrayList<>();
         for (String line : table.split("\n")) {
-            String[] f = line.trim().split("\\s+");
-            if (f.length != 3) continue;
-            out.add(new ServerRuntime(f[0], f[1], Arrays.asList(f[2].split(","))));
+            String[] f = line.trim().split("\\s+", 4);
+            if (f.length != 4) continue;
+            out.add(new ServerRuntime(f[0], f[1], Arrays.asList(f[2].split(",")), f[3]));
         }
         if (out.isEmpty()) throw new IllegalStateException("no server runtimes in " + RUNTIMES);
         return out;
@@ -202,7 +211,8 @@ final class ServerRuntime {
     }
 
     /**
-     * Tests (desktop JVM): `order TABLE ABIS FORCED` prints the order; `start TABLE OUTCOME...` runs start() with one
+     * Tests (desktop JVM): `engine TABLE NAME LIBDIR` prints a runtime's engine command; `order TABLE ABIS FORCED`
+     * prints the order; `start TABLE OUTCOME...` runs start() with one
      * outcome per attempt ("ok", "exit:CODE:OUTPUT", "alive:OUTPUT" or "throw:MESSAGE") and prints the log and the
      * runtime that runs. TABLE uses ';' between lines, ABIS ','; FORCED "-" for none. `health EVENT...` (started,
      * exit:CODE, retry) prints Health.failed() after each.
@@ -220,6 +230,10 @@ final class ServerRuntime {
             return;
         }
         List<ServerRuntime> all = parse(args[1].replace(';', '\n'));
+        if (args[0].equals("engine")) {
+            for (ServerRuntime r : all) if (r.name.equals(args[2])) System.out.println(r.engineCommand(args[3]));
+            return;
+        }
         if (args[0].equals("order")) {
             String forced = args.length > 3 && !args[3].equals("-") ? args[3] : null;
             System.out.println(order(all, args[2].isEmpty() ? new String[0] : args[2].split(","), forced));

@@ -234,8 +234,9 @@ answers without being shown.
 No real money changes hands: the server refuses purchases with real money and offers packs that were once sold for
 real money for in-game gems instead.
 
-The offline app runs battles against other players locally, like campaign battles (there is no battle server on the
-phone); the multiplayer app keeps them on the server's battle server.
+Battles against other players play on a battle server in both apps, with the client's own battle code unchanged: the
+offline app runs its own battle server on the phone (see The offline variant's server), the multiplayer app uses the
+server's.
 
 ## Signing
 
@@ -347,7 +348,14 @@ the first server release is pinned, patch files hold no server and the offline b
 
 On the phone the server starts as `python -m arcane_server`, reads the content set from the installed APK, checks it on
 its first start, and
-keeps its database inside the app. The offline News page shows its items without images: the art is extracted from
+keeps its database inside the app. It runs its battle server as its own child process on the port after its own
+(28081 in a standard build; started, restarted and stopped with the server), so battles against other players play in
+the game's own battle engine, the library the game APK already carries: on an arm64 phone the battle server loads it
+directly; on an x86_64 PC emulator it runs it in cas_jit, the engine host built for Android x86_64 that the server
+release ships as `native/android-x64/cas_jit` and the build puts into the APK as `libcas_jit_x86_64.so` (a downloaded
+server update cannot run programs of its own, so the APK's copy is always the one used). A server release without it
+is refused by the build, and so is a `--server-dir` checkout that has not built it (`python native/cas_jit/build.py
+guest && python native/cas_jit/build.py host --android x86_64` in the checkout). The offline News page shows its items without images: the art is extracted from
 the asset bundles only on a hosted server, not on the phone.
 
 ### Server updates

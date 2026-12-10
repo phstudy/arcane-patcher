@@ -190,14 +190,23 @@ PINS = {"metadata_sha256": "aa" * 32, "gamedata_sha256": "bb" * 32, "gamedata_js
         "localization_sha256": {"English": "dd" * 32, "French": "ee" * 32}}
 
 
-def _server_zip(path, pins=PINS):
+def _server_zip(path, pins=PINS, engine_hosts=True):
     import zipfile
 
     with zipfile.ZipFile(path, "w") as z:
         z.writestr("src/arcane_server/__main__.py", "")
         z.writestr("content/clients/v29.json", json.dumps({"client_version": "x", **pins, "crc_errata": {}}))
         z.writestr("proto/serverproto.proto", "")
+        if engine_hosts:
+            z.writestr("native/android-x64/cas_jit", b"\x7fELF")
     return path
+
+
+def test_a_server_release_without_the_engine_host_is_not_packed(tmp_path):
+    """Every offline build needs the server release's x86_64 battle engine host (offline.server_source): a release
+    is refused when its server has none, not each user's build."""
+    with pytest.raises(SystemExit, match=r"no native/android-x64/cas_jit .* later than \d"):
+        make_patch_file(tmp_path / "a", server_zip=_server_zip(tmp_path / "s.zip", engine_hosts=False))
 
 
 def test_content_pins_come_from_the_server_release(tmp_path):

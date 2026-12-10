@@ -30,7 +30,9 @@ from pathlib import Path
 
 from arcane_patcher import __version__, infile
 
-FORMAT = 3  # 3: the kit and the CPython pins per server ABI (kit.SERVER_ABIS)
+# 3: the kit and the CPython pins per server ABI (kit.SERVER_ABIS); 4: the offline runtimes table names each runtime's
+# battle engine (offline.runtimes_table: the kit's launcher reads 4 columns, and the server release ships its engine host)
+FORMAT = 4
 # Release keys (Ed25519, raw public key, base64). Patch files signed by one of these are official.
 TRUSTED_KEYS = {"release-2026": "gw7LHRn5H/fi5+4fp7ZXd09CSoTVwHZqp3LOQcN6n7g="}
 NAME = re.compile(r"arcane-patch-(\d+(?:\.\d+)*)(?:[-+][\w.]+)?\.zip")
