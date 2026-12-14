@@ -232,7 +232,7 @@ def test_real_v29_rules_apply_like_the_definitions(tmp_path):
     rules = json.loads((DATA / "rules" / f"{patch.elf_build_id(so).hex()}.json").read_text(encoding="utf-8"))
     build = rulesgen.CLIENT_BUILDS[rulesgen.V29_LIB_BUILD_ID]
     for lib in (("local_battles", "guest_login", "ad_rewards", "rate_prompt", "store_timers", "redeem_code",
-                 "squad_count"), (),
+                 "squad_count", "exchange_packs"), (),
                 ("guest_login", "rate_prompt")):
         expected = so
         for field, key in rulesgen.LIB_SETS.items():
@@ -274,6 +274,27 @@ def test_squad_count_patch_keeps_every_call_in_place():
     assert word(0x1875818) == a.tbz("w0", 0, 0x1875818, rulesgen.SQUAD_COUNT_NEXT_FILTER)
     assert word(0x18758F8) == a.b(0x18758F8, rulesgen.SQUAD_COUNT_COUNTED)
     assert word(0x1875910) == a.b(0x1875910, rulesgen.SQUAD_COUNT_NEXT_UNIT)
+
+
+def test_exchange_pack_patch_skips_only_the_missing_store_item():
+    """Synthetic: the buy button loads the popup's store item into the register that then holds the locked flag; a
+    missing one jumps straight past the flag's read (flag 0: buy), a present one goes on to read it."""
+    out = rulesgen.apply_definitions(_synthetic_so(), rulesgen.EXCHANGE_PACK_PATCHES)
+    a = rulesgen.A64
+    word = lambda at: int.from_bytes(out[at:at + 4], "little")  # noqa: E731
+    assert [word(0x18CEF44 + 4 * i) for i in range(3)] == [
+        a.ldr("x21", "x20", 0x100), a.cbz("x21", 0x18CEF48, rulesgen.EXCHANGE_PACK_PAST_FLAG), a.ldr("x8", "x21", 0x10)]
+
+
+@needs_apk
+def test_real_v29_exchange_pack_patch():
+    """On the real library: the patched words replace the store item's load, its null check and the item's load, and
+    the instruction past the flag's read (the jump target) is the original one after `ldrb w21, [x8, #0x160]`."""
+    so = _v29_so()
+    assert so[0x18CEF44:0x18CEF50] == bytes.fromhex("888240f9480500b4080940f9")
+    assert so[0x18CEF54:0x18CEF58] == bytes.fromhex("15814539")  # ldrb w21, [x8, #0x160]
+    out = rulesgen.apply_definitions(so, rulesgen.EXCHANGE_PACK_PATCHES)
+    assert out[:0x18CEF44] == so[:0x18CEF44] and out[0x18CEF50:] == so[0x18CEF50:]
 
 
 @needs_apk

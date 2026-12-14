@@ -52,6 +52,8 @@ CLIENT_CHANGES = (
     ("redeem_code", "Settings shows its REDEEM CODE row (the server takes the codes)"),
     ("squad_count", "BATTLE opens on nodes that need two categories when a squad can be made (a unit of both "
                     "categories counts for each)"),
+    ("exchange_packs", "a store pack an exchange sells (a tower exchange's spells pack) is bought from its details "
+                       "popup"),
     ("skip_consent", "answer the first-launch consent dialog without showing it"),
 )
 

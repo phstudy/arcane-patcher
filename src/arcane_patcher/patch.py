@@ -181,6 +181,7 @@ KIT_DEX = {"offline": "offline.dex", "multiplayer": "multiplayer.dex"}
 OPTION_SETS = {"guest_login": ("lib", "guest_login"), "ad_rewards": ("lib", "ad_rewards"),
                "skip_rate_prompt": ("lib", "rate_prompt"), "store_timers": ("lib", "store_timers"),
                "redeem_code": ("lib", "redeem_code"), "squad_count": ("lib", "squad_count"),
+               "exchange_packs": ("lib", "exchange_packs"),
                "skip_consent": ("dex", "consent")}
 
 
@@ -933,10 +934,11 @@ def asset_entries(base_apk: Path, plan: Plan, rules: dict) -> dict[str, bytes]:
 
 def options_plan(spec: VariantSpec, guest_login: bool = True, ad_rewards: bool = True, skip_rate_prompt: bool = True,
                  store_timers: bool = True, skip_consent: bool = True, redeem_code: bool = True,
-                 squad_count: bool = True) -> Plan:
+                 squad_count: bool = True, exchange_packs: bool = True) -> Plan:
     return plan_for(list(spec.lib_sets), {"guest_login": guest_login, "ad_rewards": ad_rewards,
                                           "skip_rate_prompt": skip_rate_prompt, "store_timers": store_timers,
                                           "redeem_code": redeem_code, "squad_count": squad_count,
+                                          "exchange_packs": exchange_packs,
                                           "skip_consent": skip_consent}, list(spec.dex_sets), list(spec.asset_sets))
 
 
@@ -1080,7 +1082,8 @@ def patch(apk: Path, out: Path, variant: Variant, keystore: Path | None = None, 
           ks_alias: str = DEBUG_ALIAS, package: str | None = None, version_code: int | None = None,
           emulator_zip: Path | None = None, server_dir: Path | None = None, log_level: str | None = None,
           guest_login: bool = True, ad_rewards: bool = True, skip_rate_prompt: bool = True, store_timers: bool = True,
-          skip_consent: bool = True, redeem_code: bool = True, squad_count: bool = True, patch_file=None,
+          skip_consent: bool = True, redeem_code: bool = True, squad_count: bool = True,
+          exchange_packs: bool = True, patch_file=None,
           allow_unofficial: bool = False,
           env: dict[str, str] | None = None, content: Path | None = None, import_on_phone: bool = False,
           standard: bool = False) -> Path:
@@ -1098,6 +1101,7 @@ def patch(apk: Path, out: Path, variant: Variant, keystore: Path | None = None, 
                                        guest_login=guest_login, ad_rewards=ad_rewards,
                                        skip_rate_prompt=skip_rate_prompt, store_timers=store_timers,
                                        skip_consent=skip_consent, redeem_code=redeem_code, squad_count=squad_count,
+                                       exchange_packs=exchange_packs,
                                        patch_file=patch_file,
                                        allow_unofficial=allow_unofficial, import_on_phone=import_on_phone)
     if standard and changed:
@@ -1117,7 +1121,7 @@ def patch(apk: Path, out: Path, variant: Variant, keystore: Path | None = None, 
     inputs = read_inputs(apk)
     build_id, rules = build_rules(inputs, pf)
     plan = options_plan(spec, guest_login, ad_rewards, skip_rate_prompt, store_timers, skip_consent, redeem_code,
-                        squad_count)
+                        squad_count, exchange_packs)
     check_plan(plan, rules)
     if spec.kind == "offline" and inputs.bundle and EMBED_ABI_SPLIT not in inputs.members:
         raise PatchError(f"the offline variant needs the arm64 split ({EMBED_ABI_SPLIT}) in {apk}")

@@ -318,9 +318,9 @@ def test_option_sets():
     """Each build option names a rules set; the variant's own sets come first."""
     plan = patch.plan_for(["local_battles"], {"guest_login": True, "ad_rewards": False, "skip_rate_prompt": True,
                                               "store_timers": True, "redeem_code": True, "squad_count": True,
-                                              "skip_consent": True})
+                                              "exchange_packs": True, "skip_consent": True})
     assert plan == patch.Plan(("local_battles", "guest_login", "rate_prompt", "store_timers", "redeem_code",
-                               "squad_count"),
+                               "squad_count", "exchange_packs"),
                               ("consent",))
     assert patch.plan_for([], {}) == patch.Plan()
     with pytest.raises(SystemExit, match="have no lib/store_timers"):

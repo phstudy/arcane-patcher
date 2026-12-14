@@ -5321,6 +5321,18 @@
    ],
    "title": "ad rewards (no rewarded video)"
   },
+  "exchange_packs": {
+   "edits": [
+    {
+     "length": 12,
+     "new": "958240f9950000b4a80a40f9",
+     "note": "exchange packs: buy without a store item",
+     "offset": 26013508,
+     "original_sha256": "1cd5067dc061cf7a4c71b0e03a16885301da86c0aafa813c671d7861977faf15"
+    }
+   ],
+   "title": "exchange packs (bought from the details popup)"
+  },
   "guest_login": {
    "edits": [
     {

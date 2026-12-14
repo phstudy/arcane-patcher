@@ -50,6 +50,7 @@ Advanced (`build advanced offline|multi`): for people who know what they are doi
 - `--no-store-timers`: keep the original behaviour (standard: store cards count down to their sale's end)
 - `--no-redeem-code`: keep the original behaviour (standard: Settings shows its REDEEM CODE row (the server takes the codes))
 - `--no-squad-count`: keep the original behaviour (standard: BATTLE opens on nodes that need two categories when a squad can be made (a unit of both categories counts for each))
+- `--no-exchange-packs`: keep the original behaviour (standard: a store pack an exchange sells (a tower exchange's spells pack) is bought from its details popup)
 - `--no-skip-consent`: keep the original behaviour (standard: answer the first-launch consent dialog without showing it)
 
 <!-- /products -->

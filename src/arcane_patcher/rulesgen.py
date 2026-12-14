@@ -483,6 +483,28 @@ def _squad_count_patches() -> dict[str, list[Patch]]:
 SQUAD_COUNT_PATCHES: dict[str, list[Patch]] = _squad_count_patches()
 
 
+# Exchange packs: an exchange slot that sells a store pack opens the store's details popup for it. Its buy button reads
+# the store item the popup was given to pick between buying and the item's lock message, but a popup opened from an
+# exchange is given none: the tap ended the app (measured on the device). The read now skips a missing store item and
+# the tap buys, which the popup's controller turns into the exchange slot's purchase (with the pack opening). A popup
+# opened from the store has its item and reads it as before.
+EXCHANGE_PACK_PAST_FLAG = 0x18CEF58  # past the read of the item's locked flag
+
+
+def _exchange_pack_patches() -> dict[str, list[Patch]]:
+    a = A64
+    return {
+        # ldr x8, [x20, #0x100]; cbz x8, <error>; ldr x8, [x8, #0x10] -> the store item into x21 (callee-saved, restored
+        # on return; it then holds the locked flag, 0 = buy); none: straight past the flag's read
+        "exchange packs: buy without a store item": [
+            (0x18CEF44, [a.ldr("x21", "x20", 0x100), lambda pc: a.cbz("x21", pc, EXCHANGE_PACK_PAST_FLAG),
+                         a.ldr("x8", "x21", 0x10)])],
+    }
+
+
+EXCHANGE_PACK_PATCHES: dict[str, list[Patch]] = _exchange_pack_patches()
+
+
 @dataclass(frozen=True)
 class ClientBuild:
     """The game library patch sets for one client build (keyed by its ELF build-id in CLIENT_BUILDS)."""
@@ -496,12 +518,13 @@ class ClientBuild:
     redeem_code: dict[str, list[Patch]]
     publisher_services: dict[str, list[Patch]]
     squad_count: dict[str, list[Patch]]
+    exchange_packs: dict[str, list[Patch]]
 
 
 CLIENT_BUILDS: dict[bytes, ClientBuild] = {
     V29_LIB_BUILD_ID: ClientBuild("v29.0 build 1587910", CLIENT_PATCHES, GUEST_LOGIN_PATCHES, AD_REWARD_PATCHES,
                                        RATE_PROMPT_PATCHES, STORE_TIMER_PATCHES, REDEEM_CODE_PATCHES,
-                                       PUBLISHER_SERVICE_PATCHES, SQUAD_COUNT_PATCHES),
+                                       PUBLISHER_SERVICE_PATCHES, SQUAD_COUNT_PATCHES, EXCHANGE_PACK_PATCHES),
 }
 
 
@@ -1257,13 +1280,15 @@ def unity_services_edits(data: bytes) -> list[dict]:
 # option sets of a build (the rules' "lib" keys): ClientBuild field -> rules key
 LIB_SETS = {"local_battles": "local_battles", "guest_login": "guest_login", "ad_rewards": "ad_rewards",
             "rate_prompt": "rate_prompt", "store_timers": "store_timers", "redeem_code": "redeem_code",
-            "publisher_services": "publisher_services", "squad_count": "squad_count"}
+            "publisher_services": "publisher_services", "squad_count": "squad_count",
+            "exchange_packs": "exchange_packs"}
 LIB_TITLES = {"local_battles": "local multiplayer battles", "guest_login": "guest login (no sign-in popup)",
               "ad_rewards": "ad rewards (no rewarded video)", "rate_prompt": "rate-now prompt (never shown)",
               "store_timers": "store timers (store cards count down)",
               "redeem_code": "Settings' redeem code row (shown)",
               "publisher_services": "no waiting for the publisher's store services (catalog, products)",
-              "squad_count": "squad count (a unit of two required categories)"}
+              "squad_count": "squad count (a unit of two required categories)",
+              "exchange_packs": "exchange packs (bought from the details popup)"}
 
 
 def edit(note: str, offset: int, original: bytes, new: bytes) -> dict:
