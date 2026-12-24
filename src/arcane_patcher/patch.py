@@ -182,16 +182,20 @@ OPTION_SETS = {"guest_login": ("lib", "guest_login"), "ad_rewards": ("lib", "ad_
                "skip_rate_prompt": ("lib", "rate_prompt"), "store_timers": ("lib", "store_timers"),
                "redeem_code": ("lib", "redeem_code"), "squad_count": ("lib", "squad_count"),
                "exchange_packs": ("lib", "exchange_packs"),
+               "inbox_claim_all": ("lib", "inbox_claim_all"), "name_filter": ("lib", "name_filter"),
                "skip_consent": ("dex", "consent")}
+# the options whose game library set works on a changed screen: the rules' "screens" set of the same name goes with it
+SCREEN_OPTIONS = ("inbox_claim_all", "name_filter")
 
 
 @dataclass(frozen=True)
 class Plan:
-    """The rule sets a build applies: game library sets (in order), dex sets and asset sets."""
+    """The rule sets a build applies: game library sets (in order), dex sets, asset sets and changed screens."""
 
     lib: tuple[str, ...] = ()
     dex: tuple[str, ...] = ()
     assets: tuple[str, ...] = ()
+    screens: tuple[str, ...] = ()
 
     def lib_edits(self, rules: dict) -> list[tuple[str, list[dict]]]:
         return [(rules["lib"][k].get("title", k), rules["lib"][k]["edits"]) for k in self.lib]
@@ -203,13 +207,15 @@ def plan_for(variant_sets: list[str], options: dict[str, bool], variant_dex_sets
     for option, (section, name) in OPTION_SETS.items():
         if options.get(option, False):
             (lib if section == "lib" else dex).append(name)
-    return Plan(tuple(lib), tuple(dex), tuple(variant_asset_sets))
+    return Plan(tuple(lib), tuple(dex), tuple(variant_asset_sets),
+                tuple(k for k in SCREEN_OPTIONS if options.get(k, False)))
 
 
 def check_plan(plan: Plan, rules: dict) -> None:
     missing = [f"lib/{k}" for k in plan.lib if k not in rules.get("lib", {})]
     missing += [f"dex/{k}" for k in plan.dex if k not in rules.get("dex", {})]
     missing += [f"assets/{k}" for k in plan.assets if k not in rules.get("assets", {})]
+    missing += [f"screens/{k}" for k in plan.screens if k not in rules.get("screens", {})]
     if missing:
         raise PatchError(f"the patch file's rules for {rules.get('client', '?')} have no {', '.join(missing)}; turn the "
                          "option off or use a patch file that has them")
@@ -932,13 +938,29 @@ def asset_entries(base_apk: Path, plan: Plan, rules: dict) -> dict[str, bytes]:
     return out
 
 
+def change_screens(cs, plan: Plan, rules: dict) -> None:
+    """The plan's changed screens, made from the content set's own bundles, in their place in the APK (screens.py)."""
+    from arcane_patcher import screens
+
+    made = {}
+    for name in plan.screens:
+        rule = rules["screens"][name]
+        for bundle, recipe in sorted(rule["files"].items()):
+            made[bundle] = screens.make(bundle, recipe, lambda b: cs.read(f"assets/{b}"))
+        print(f"{', '.join(sorted(rule['files']))}: {rule.get('title', name)}")
+    if made:
+        cs.replace(made)
+
+
 def options_plan(spec: VariantSpec, guest_login: bool = True, ad_rewards: bool = True, skip_rate_prompt: bool = True,
                  store_timers: bool = True, skip_consent: bool = True, redeem_code: bool = True,
-                 squad_count: bool = True, exchange_packs: bool = True) -> Plan:
+                 squad_count: bool = True, exchange_packs: bool = True, inbox_claim_all: bool = True,
+                 name_filter: bool = True) -> Plan:
     return plan_for(list(spec.lib_sets), {"guest_login": guest_login, "ad_rewards": ad_rewards,
                                           "skip_rate_prompt": skip_rate_prompt, "store_timers": store_timers,
                                           "redeem_code": redeem_code, "squad_count": squad_count,
                                           "exchange_packs": exchange_packs,
+                                          "inbox_claim_all": inbox_claim_all, "name_filter": name_filter,
                                           "skip_consent": skip_consent}, list(spec.dex_sets), list(spec.asset_sets))
 
 
@@ -1083,7 +1105,7 @@ def patch(apk: Path, out: Path, variant: Variant, keystore: Path | None = None, 
           emulator_zip: Path | None = None, server_dir: Path | None = None, log_level: str | None = None,
           guest_login: bool = True, ad_rewards: bool = True, skip_rate_prompt: bool = True, store_timers: bool = True,
           skip_consent: bool = True, redeem_code: bool = True, squad_count: bool = True,
-          exchange_packs: bool = True, patch_file=None,
+          exchange_packs: bool = True, inbox_claim_all: bool = True, name_filter: bool = True, patch_file=None,
           allow_unofficial: bool = False,
           env: dict[str, str] | None = None, content: Path | None = None, import_on_phone: bool = False,
           standard: bool = False) -> Path:
@@ -1101,7 +1123,8 @@ def patch(apk: Path, out: Path, variant: Variant, keystore: Path | None = None, 
                                        guest_login=guest_login, ad_rewards=ad_rewards,
                                        skip_rate_prompt=skip_rate_prompt, store_timers=store_timers,
                                        skip_consent=skip_consent, redeem_code=redeem_code, squad_count=squad_count,
-                                       exchange_packs=exchange_packs,
+                                       exchange_packs=exchange_packs, inbox_claim_all=inbox_claim_all,
+                                       name_filter=name_filter,
                                        patch_file=patch_file,
                                        allow_unofficial=allow_unofficial, import_on_phone=import_on_phone)
     if standard and changed:
@@ -1121,7 +1144,7 @@ def patch(apk: Path, out: Path, variant: Variant, keystore: Path | None = None, 
     inputs = read_inputs(apk)
     build_id, rules = build_rules(inputs, pf)
     plan = options_plan(spec, guest_login, ad_rewards, skip_rate_prompt, store_timers, skip_consent, redeem_code,
-                        squad_count, exchange_packs)
+                        squad_count, exchange_packs, inbox_claim_all, name_filter)
     check_plan(plan, rules)
     if spec.kind == "offline" and inputs.bundle and EMBED_ABI_SPLIT not in inputs.members:
         raise PatchError(f"the offline variant needs the arm64 split ({EMBED_ABI_SPLIT}) in {apk}")
@@ -1167,6 +1190,11 @@ def patch(apk: Path, out: Path, variant: Variant, keystore: Path | None = None, 
         if cs is not None and server_src is not None and not content_set.server_supports(server_src):
             raise PatchError("the server release cannot read the content set from the APK (ARCANE_CONTENT_ZIP); use a "
                              "newer server release")
+        if cs is not None:
+            if plan.screens and server_src is not None and not content_set.server_takes_changed(server_src):
+                raise PatchError("the server release does not know the changed screens (inbox CLAIM ALL, name filter); use "
+                                 "a newer server release, or --no-inbox-claim-all --no-name-filter")
+            change_screens(cs, plan, rules)
         tier = "standard" if standard else "custom build, no published sha256"
         print(f"{variant} ({tier}): patch file {pf.version} ({pf.trust}), {rules.get('client', build_id.hex())}, "
               f"package {pkg}, label {label!r}, versionCode {version_code}, signed with "

@@ -54,6 +54,9 @@ CLIENT_CHANGES = (
                     "categories counts for each)"),
     ("exchange_packs", "a store pack an exchange sells (a tower exchange's spells pack) is bought from its details "
                        "popup"),
+    ("inbox_claim_all", "the inbox has a CLAIM ALL button: one tap claims every mail that still holds a reward"),
+    ("name_filter", "the characters page's SELECT FILTER window has a search field: characters by name, or the "
+                    "category list narrowed to the text"),
     ("skip_consent", "answer the first-launch consent dialog without showing it"),
 )
 

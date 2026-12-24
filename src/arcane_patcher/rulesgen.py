@@ -33,6 +33,7 @@ from arcane_patcher.patch import GAME_LIB, PatchError, elf_build_id
 
 ROOT = Path(__file__).resolve().parents[2]
 RULES_DIR = ROOT / "patchdata" / "rules"
+SCREENS = ROOT / "patchdata" / "screens.json"  # the changed screens' recipes (tools/build_screens.py)
 RULES_FORMAT = 3
 RULES_LICENSE = "GPL-3.0-only WITH AdditionRef-arcane-client-linking"  # LICENSES/
 
@@ -160,6 +161,41 @@ class A64:
     @classmethod
     def br(cls, rn: str) -> int:
         return 0xD61F0000 | (cls.r(rn) << 5)
+
+    @classmethod
+    def tbnz(cls, rt: str, bit: int, pc: int, target: int) -> int:  # bit < 32
+        return 0x37000000 | (bit << 19) | ((((target - pc) >> 2) & 0x3FFF) << 5) | cls.r(rt)
+
+    @classmethod
+    def adr(cls, rd: str, pc: int, target: int) -> int:
+        d = target - pc
+        return 0x10000000 | ((d & 3) << 29) | (((d >> 2) & 0x7FFFF) << 5) | cls.r(rd)
+
+    @classmethod
+    def str_x(cls, rt: str, rn: str, off: int) -> int:
+        return 0xF9000000 | ((off // 8) << 10) | (cls.r(rn) << 5) | cls.r(rt)
+
+    @classmethod
+    def smaddl(cls, rd: str, rn: str, rm: str, ra: str) -> int:  # xd = xa + wn * wm
+        return 0x9B200000 | (cls.r(rm) << 16) | (cls.r(ra) << 10) | (cls.r(rn) << 5) | cls.r(rd)
+
+    @classmethod
+    def add_lsl3(cls, rd: str, rn: str, rm: str) -> int:  # xd = xn + (xm << 3)
+        return 0x8B000C00 | (cls.r(rm) << 16) | (cls.r(rn) << 5) | cls.r(rd)
+
+    @classmethod
+    def lsr_32(cls, rd: str, rn: str) -> int:  # lsr xd, xn, #32
+        return 0xD360FC00 | (cls.r(rn) << 5) | cls.r(rd)
+
+    @classmethod
+    def lsr_w(cls, rd: str, rn: str, shift: int) -> int:  # lsr wd, wn, #shift
+        return 0x53007C00 | (shift << 16) | (cls.r(rn) << 5) | cls.r(rd)
+
+    @classmethod
+    def float_(cls, rd: str, value: float, tmp: str = "w8") -> list[int]:  # sd = value, whose low 16 bits must be 0
+        bits = struct.unpack("<I", struct.pack("<f", value))[0]
+        assert not bits & 0xFFFF, value
+        return [0x52A00000 | (bits >> 16) << 5 | cls.r(tmp), 0x1E270000 | (cls.r(tmp) << 5) | cls.r(rd)]
 
     NOP = 0xD503201F
     RET = 0xD65F03C0
@@ -505,6 +541,302 @@ def _exchange_pack_patches() -> dict[str, list[Patch]]:
 EXCHANGE_PACK_PATCHES: dict[str, list[Patch]] = _exchange_pack_patches()
 
 
+# Inbox CLAIM ALL: a button of ours in the inbox that claims every mail at once. The screen has it (screens.py: hidden,
+# reachable as the news button's "select on right", since the view's own list of parts cannot grow). Its code sits in
+# the bodies of two quest requests nothing in the client calls.
+# - wire: where the view listens to its news button, it also gives CLAIM ALL a listener and shows it. A screen without
+#   the button (the content set's own): nothing happens.
+# - clicked: tells the inbox's controller, as the news button does, with an action number of ours.
+# - claim: the controller's handler of that action comes here with the numbers it does not know: ours asks the server to
+#   claim the mail "", which the server takes as every mail.
+# - claimed: the answer names a mail that is not in the list; the inbox is then fetched again instead of drawing the
+#   same list.
+# clicked, claim and claimed leave no frame of their own before the client's code runs on (tail calls): an error
+# passes only frames the client knows.
+CLAIM_ALL_ACTION = 2  # the client's own: open a mail 0, go to the news 1
+UNUSED_QUEST_CLAIM, UNUSED_QUEST_CLAIM_ALL = 0xFC847C, 0xFC8688  # 67 instructions each
+INBOX_ADD_NEWS_LISTENER = 0x1665578
+INBOX_VIEW_FIELDS = 0x16652F8  # the view's parts
+INBOX_NEWS_CLICKED_METHOD = 0x3C1A430  # what the news button's listener is made with
+INBOX_DISPATCH_METHOD, STRING_CLASS = 0x3C4BC48, 0x3C0F2F0  # resolved before they are used, as the news button does
+RESOLVE_METADATA, NEW_OBJECT, NULL_THROW = 0xEC8508, 0xEC85D4, 0xEC85DC
+UNITY_ACTION_CTOR, UNITY_EVENT_ADD_LISTENER = 0x20583F0, 0x2058738
+COMPONENT_GAME_OBJECT, GAME_OBJECT_SET_ACTIVE = 0x20037F0, 0x2009AC4
+DISPATCH_INBOX_VIEW_ACTION = 0x26B1BC0
+INBOX_CLAIM_ATTACHMENTS, INBOX_REFRESH = 0x1660C58, 0x1665D18
+
+
+def _claim_all_code() -> tuple[list, dict[str, int]]:
+    """The code for UNUSED_QUEST_CLAIM and the address of each of its parts."""
+    a, code, at = A64, [], {}
+
+    def part(name: str, items: list) -> None:
+        at[name] = UNUSED_QUEST_CLAIM + 4 * len(code)
+        code.extend(items)
+
+    def global_(rd: str, slot: int) -> list:  # rd = the metadata cell behind a GOT slot
+        return [lambda pc: a.adrp(rd, pc, slot), a.ldr(rd, rd, slot & 0xFFF)]
+
+    part("clicked", [  # (this = the view)
+        a.stp_pre("x19", "x30", -0x10), a.mov("x19", "x0"),
+        *global_("x0", INBOX_DISPATCH_METHOD), lambda pc: a.bl(pc, RESOLVE_METADATA),
+        *global_("x0", STRING_CLASS), lambda pc: a.bl(pc, RESOLVE_METADATA),
+        a.ldr("x0", "x19", 0x40),  # the dispatch system
+        *global_("x3", INBOX_DISPATCH_METHOD), a.ldr("x3", "x3", 0),
+        *global_("x2", STRING_CLASS), a.ldr("x2", "x2", 0), a.ldr("x2", "x2", 0xB8), a.ldr("x2", "x2", 0),  # ""
+        a.movz("x1", CLAIM_ALL_ACTION),
+        a.ldp_post("x19", "x30", 0x10),
+        lambda pc: a.b(pc, DISPATCH_INBOX_VIEW_ACTION)])
+    # instead of the call that adds the news button's listener: x19 = the view, x22 = the listener's class; the code
+    # after it sets x20..x22 again before it reads them
+    part("wire", [
+        a.stp_pre("x20", "x30", -0x10),
+        lambda pc: a.bl(pc, UNITY_EVENT_ADD_LISTENER),
+        a.mov("x0", "x19"), lambda pc: a.bl(pc, INBOX_VIEW_FIELDS),
+        a.ldr("x8", "x0", 0x50),  # the news button
+        a.ldr("x20", "x8", 0x40),  # its "select on right"
+        lambda pc: a.cbz("x20", pc, at["wired"]),
+        a.ldr("x0", "x22", 0), lambda pc: a.bl(pc, NEW_OBJECT), a.mov("x21", "x0"),
+        *global_("x2", INBOX_NEWS_CLICKED_METHOD), a.ldr("x2", "x2", 0),
+        a.mov("x1", "x19"), a.mov("x3", "xzr"), lambda pc: a.bl(pc, UNITY_ACTION_CTOR),
+        lambda pc: a.adr("x8", pc, at["clicked"]), a.str_x("x8", "x21", 0x10),  # the listener's code
+        a.ldr("x0", "x20", 0xF8), a.mov("x1", "x21"), a.mov("x2", "xzr"),  # its click event
+        lambda pc: a.bl(pc, UNITY_EVENT_ADD_LISTENER),
+        a.mov("x0", "x20"), a.mov("x1", "xzr"), lambda pc: a.bl(pc, COMPONENT_GAME_OBJECT),
+        a.movz("w1", 1), a.mov("x2", "xzr"), lambda pc: a.bl(pc, GAME_OBJECT_SET_ACTIVE)])
+    part("wired", [a.ldp_post("x20", "x30", 0x10), a.RET])
+    return code, at
+
+
+def _claim_all_handlers() -> tuple[list, dict[str, int]]:
+    """The code for UNUSED_QUEST_CLAIM_ALL: it goes on from two handlers of the inbox's controller, in their
+    frames. Each part replaces a conditional branch (which does not reach this far) and starts by deciding it."""
+    a = A64
+    claim = [  # w20 = the action (not: open a mail), x21 = the mail, x19 = the controller
+        a.cmp_imm("w20", 1), lambda pc: a.b_cond("ne", pc, pc + 8), lambda pc: a.b(pc, INBOX_GO_TO_NEWS),
+        a.cmp_imm("w20", CLAIM_ALL_ACTION), lambda pc: a.b_cond("eq", pc, pc + 8), lambda pc: a.b(pc, INBOX_VIEW_ACTION_RETURN),
+        a.ldr("x0", "x19", 0x78),  # the inbox's requests
+        lambda pc: a.cbnz("x0", pc, pc + 8), lambda pc: a.b(pc, INBOX_VIEW_ACTION_NULL),
+        a.mov("x1", "x21"), a.mov("x2", "xzr"),
+        a.ldp("x29", "x30", 0x70), a.ldp("x20", "x19", 0x60), a.ldp("x22", "x21", 0x50), a.ldr("x23", "sp", 0x40),
+        a.add("sp", "sp", 0x80),
+        lambda pc: a.b(pc, INBOX_CLAIM_ATTACHMENTS)]
+    claimed = [  # a mail was claimed: w0 = the claimed mail's index in the list, -1 = none
+        lambda pc: a.tbnz("w0", 31, pc, pc + 8), lambda pc: a.b(pc, INBOX_REMOVE_MAIL),
+        a.mov("x0", "x19"),
+        a.ldp("x29", "x30", 0x20), a.ldp("x20", "x19", 0x10), a.ldp_post("x22", "x21", 0x30),
+        lambda pc: a.b(pc, INBOX_REFRESH)]
+    return claim + claimed, {"claim": UNUSED_QUEST_CLAIM_ALL, "claimed": UNUSED_QUEST_CLAIM_ALL + 4 * len(claim)}
+
+
+INBOX_GO_TO_NEWS, INBOX_VIEW_ACTION_RETURN, INBOX_VIEW_ACTION_NULL = 0x1666B5C, 0x1666D5C, 0x1666D74
+INBOX_REMOVE_MAIL = 0x166698C
+
+
+def _inbox_claim_all_patches() -> dict[str, list[Patch]]:
+    a = A64
+    code, at = _claim_all_code()
+    handlers, h = _claim_all_handlers()
+    size = 67
+    return {
+        "inbox CLAIM ALL: button": [(UNUSED_QUEST_CLAIM, code + [a.NOP] * (size - len(code)))],
+        "inbox CLAIM ALL: handlers": [
+            (UNUSED_QUEST_CLAIM_ALL, handlers + [a.NOP] * (size - len(handlers)))],
+        "inbox CLAIM ALL: listener": [(INBOX_ADD_NEWS_LISTENER, [lambda pc: a.bl(pc, at["wire"])])],
+        # an action that is neither of the client's own -> claim
+        "inbox CLAIM ALL: action": [(0x1666B58, [lambda pc: a.b(pc, h["claim"])])],
+        # a claimed mail that is not in the list -> claimed
+        "inbox CLAIM ALL: answer": [(0x1666988, [lambda pc: a.b(pc, h["claimed"])])],
+    }
+
+
+INBOX_CLAIM_ALL_PATCHES: dict[str, list[Patch]] = _inbox_claim_all_patches()
+
+
+# Name filter: the characters page's SELECT FILTER window has a search field of ours. The screen has it (screens.py:
+# hidden, reachable as the "select on right" of the button behind the window). The window lives as long as the page
+# (closing only hides it), so the field itself keeps the text; leaving the page releases both. The text finds a category
+# or characters, not both: it narrows the category list; a category picked there empties it; closing the window with it
+# keeps the characters whose name has it. The code sits in functions nothing in the client calls.
+# - show: once the page's window is loaded, shows the field, moves ALL and the list below it and listens to the field:
+#   every change of its text presses a hidden button of ours (the screen's own event), whose click runs `changed`.
+#   Spells, talismans and clubs use the window through other code: they never show it. A screen without the field (the
+#   content set's own): nothing happens.
+# - changed: the ALL row reads "<text>" and is the one selected, and the list has the categories containing the text;
+#   without a text, ALL and every category.
+# - bind, pick: a row of the narrowed list stands for its category (`nth`), drawn and tapped.
+# - names: closing the window filters again even with the same category and sort, then drops every unit whose name in
+#   the game's language does not contain the text before the sort.
+# The text counts without the spaces around it, in any case (`text`, ORDINAL_IGNORE_CASE).
+UNUSED_QUEST_CACHE, UNUSED_QUEST_CACHE_ALL = 0xFC858C, 0xFC8798  # 63 instructions each (two functions)
+UNUSED_PVE_START_CACHE, UNUSED_PVE_END_CACHE, UNUSED_PVP_MATCH_CACHE = 0xF3978C, 0xF39998, 0xF39BA4  # the same
+FILTER_VIEW_FIELDS = 0x1576CE0  # the window's parts
+FILTER_SELECT = 0x1576DC0  # (window, category index, scroll to it)
+FILTER_ITEM_SET_DATA = 0x15768F0  # (row, text, selected)
+FILTER_LIST_SET_COUNT = 0x1A48AF4  # (list, rows, back to the top)
+FILTER_SORT_UNITS = 0x16DCB04  # sorts the page's characters
+COMPONENT_TRANSFORM = 0x20037B0
+RECT_SET_ANCHORED_POSITION, RECT_SET_OFFSET_MAX = 0x21D15AC, 0x21D1B24
+INPUT_SET_TEXT = 0x2100B20  # (field, text; null: "")
+STRING_TRIM, STRING_INDEX_OF, ORDINAL_IGNORE_CASE = 0x2662130, 0x2660968, 5
+STRING_TO_UPPER, STRING_CONCAT_3 = 0x2661FB4, 0x26634C0
+LOCALIZE = 0x13A01AC  # a text in the game's language
+UNIT_NAME_KEY = 0x1C94FE4  # a unit's name
+NULLABLE_UNIT_VALUE, UNIT_LIST_REMOVE_AT = 0x18066C4, 0x2A168DC
+NULLABLE_UNIT_VALUE_METHOD, UNIT_LIST_REMOVE_AT_METHOD = 0x3C19FB0, 0x3C24D60  # the filter resolved both
+FILTER_CLOSED_METHOD, UNITY_ACTION_CLASS = 0x3C65970, 0x3C6EDE0  # what the window's close buttons resolved
+FILTER_ALL_KEY = 0x3C4D3A0  # ALL's text key (the window resolved it)
+QUOTE_LITERAL = 0x3F0DB70  # the cell of the literal "\""
+FILTER_ALL_POSITION, FILTER_LIST_TOP = (1.0, -217.0), (-8.0, -268.0)  # 92 below the screen's own
+
+
+def _assembled(host: int, items: list) -> tuple[list, dict[str, int]]:
+    """`items` for `host`: a str names the address of the next instruction. Returns (instructions, {name: address})."""
+    code: list = []
+    at: dict[str, int] = {}
+    for item in items:
+        if isinstance(item, str):
+            at[item] = host + 4 * len(code)
+        else:
+            code.append(item)
+    return code, at
+
+
+def _name_filter_code() -> tuple[dict[int, list], dict[str, int]]:
+    """{unused function pair: its new code}, and the address of each part."""
+    a, at = A64, {}
+
+    def call(target: int | str):
+        return lambda pc: a.bl(pc, at[target] if isinstance(target, str) else target)
+
+    def go(name: str):
+        return lambda pc: a.b(pc, at[name])
+
+    def null(reg: str, name: str):
+        return lambda pc: a.cbz(reg, pc, at[name])
+
+    def global_(rd: str, slot: int) -> list:  # rd = what the metadata cell behind a GOT slot holds
+        return [lambda pc: a.adrp(rd, pc, slot), a.ldr(rd, rd, slot & 0xFFF), a.ldr(rd, rd, 0)]
+
+    def field(rd: str, fields: str) -> list:  # rd = our field, or null
+        return [a.ldr("x8", fields, 0x28), a.ldr("x8", "x8", 0x10), a.ldr("x8", "x8", 0x20), a.ldr(rd, "x8", 0x40)]
+
+    def place(item: int, to: tuple[float, float], setter: int) -> list:
+        return [a.ldr("x0", "x21", item), a.mov("x1", "xzr"), call(COMPONENT_TRANSFORM),
+                *a.float_("s0", to[0]), *a.float_("s1", to[1]), a.mov("x1", "xzr"), call(setter)]
+
+    contains = [a.movz("w2", ORDINAL_IGNORE_CASE), a.mov("x3", "xzr"), call(STRING_INDEX_OF)]  # x0 has x1: w0 >= 0
+    parts = {
+        # instead of the load it ends with; x20 = the view, x21 and x22 free
+        UNUSED_QUEST_CACHE: [
+            "show", a.stp_pre("x30", "xzr", -0x10),
+            a.mov("x0", "x20"), call(FILTER_VIEW_FIELDS), a.mov("x21", "x0"), *field("x22", "x21"), null("x22", "shown"),
+            *global_("x0", UNITY_ACTION_CLASS), call(NEW_OBJECT), a.str_x("x0", "sp", 8),
+            a.mov("x1", "x20"), *global_("x2", FILTER_CLOSED_METHOD), a.mov("x3", "xzr"), call(UNITY_ACTION_CTOR),
+            a.ldr("x1", "sp", 8), lambda pc: a.adr("x8", pc, at["changed"]), a.str_x("x8", "x1", 0x10),  # the listener's code
+            a.ldr("x0", "x22", 0x40), a.ldr("x0", "x0", 0xF8),  # our hidden button's click event
+            a.mov("x2", "xzr"), call(UNITY_EVENT_ADD_LISTENER),
+            a.mov("x0", "x22"), a.mov("x1", "xzr"), call(COMPONENT_GAME_OBJECT),
+            a.movz("w1", 1), a.mov("x2", "xzr"), call(GAME_OBJECT_SET_ACTIVE),
+            *place(0x40, FILTER_ALL_POSITION, RECT_SET_ANCHORED_POSITION),  # the ALL row
+            *place(0x48, FILTER_LIST_TOP, RECT_SET_OFFSET_MAX),  # the category list
+            "shown", a.ldp_post("x30", "xzr", 0x10), a.ldr("x8", "x19", 0x10), a.RET],
+        UNUSED_QUEST_CACHE_ALL: [
+            # instead of the sort, which it ends in
+            "names", a.stp_pre("x19", "x30", -0x40), a.stp("x20", "x21", 0x10), a.stp("x22", "x23", 0x20),
+            a.mov("x19", "x0"), a.mov("w20", "w1"),
+            a.ldr("x0", "x19", 0x48), call("text"), null("x0", "sort"), a.mov("x21", "x0"),
+            a.ldr("x23", "x19", 0x58), a.ldr("w22", "x23", 0x18),  # the filtered units, from the last to the first
+            "unit", a.sub_w("w22", "w22", 1), lambda pc: a.tbnz("w22", 31, pc, at["sort"]),
+            a.ldr("x8", "x23", 0x10), a.movz("w9", 0x18), a.smaddl("x0", "w22", "w9", "x8"), a.add("x0", "x0", 0x20),
+            *global_("x1", NULLABLE_UNIT_VALUE_METHOD), call(NULLABLE_UNIT_VALUE),
+            a.stp("x0", "x1", 0x30), a.add("x0", "sp", 0x30), a.mov("x1", "xzr"), call(UNIT_NAME_KEY),
+            a.mov("x1", "x0"), a.ldr("x0", "x19", 0x30), a.mov("x2", "xzr"), call(LOCALIZE), null("x0", "unit"),
+            a.mov("x1", "x21"), *contains, lambda pc: a.tbz("w0", 31, pc, at["unit"]),
+            a.mov("x0", "x23"), a.mov("w1", "w22"), *global_("x2", UNIT_LIST_REMOVE_AT_METHOD),
+            call(UNIT_LIST_REMOVE_AT), go("unit"),
+            "sort", a.mov("x0", "x19"), a.mov("w1", "w20"),
+            a.ldp("x20", "x21", 0x10), a.ldp("x22", "x23", 0x20), a.ldp_post("x19", "x30", 0x40),
+            lambda pc: a.b(pc, FILTER_SORT_UNITS)],
+        UNUSED_PVE_START_CACHE: [
+            # text(view): what is typed, without the spaces around it; null when that is nothing or there is no field
+            "text", a.stp_pre("x30", "xzr", -0x10), call(FILTER_VIEW_FIELDS), null("x0", "typed"),
+            *field("x0", "x0"), null("x0", "typed"),
+            a.ldr("x0", "x0", 0x218), null("x0", "typed"), a.mov("x1", "xzr"), call(STRING_TRIM),  # its text
+            a.ldr("w8", "x0", 0x10), lambda pc: a.cbnz("w8", pc, at["typed"]), a.mov("x0", "xzr"),  # its length
+            "typed", a.ldp_post("x30", "xzr", 0x10), a.RET,
+            # nth(view, row): the index among the categories of the row-th one that contains the text, or how many do
+            # when there are not that many; the row itself when there is no text or it is negative (ALL)
+            "nth", a.stp_pre("x19", "x30", -0x30), a.stp("x20", "x21", 0x10), a.stp("x22", "x23", 0x20),
+            a.mov("x19", "x0"), a.mov("w20", "w1"), lambda pc: a.tbnz("w20", 31, pc, at["row"]),
+            call("text"), null("x0", "row"), a.mov("x21", "x0"),
+            a.ldr("x19", "x19", 0x68), a.movz("w22", 0), a.movz("w23", 0),  # w22 = index, w23 = found so far
+            "filter", a.ldr("w8", "x19", 0x18), a.cmp("w22", "w8"), lambda pc: a.b_cond("ge", pc, at["count"]),
+            a.ldr("x8", "x19", 0x10), a.add_lsl3("x8", "x8", "x22"), a.ldr("x0", "x8", 0x20),
+            a.mov("x1", "x21"), *contains, lambda pc: a.tbnz("w0", 31, pc, at["skip"]),
+            a.cmp("w23", "w20"), lambda pc: a.b_cond("eq", pc, at["found"]), a.add_w("w23", "w23", 1),
+            "skip", a.add_w("w22", "w22", 1), go("filter"),
+            "count", a.mov("w22", "w23"),
+            "found", a.mov("w20", "w22"),
+            "row", a.mov("w0", "w20"), a.ldp("x20", "x21", 0x10), a.ldp("x22", "x23", 0x20),
+            a.ldp_post("x19", "x30", 0x30), a.RET],
+        UNUSED_PVE_END_CACHE: [
+            # the listener: the text is another one
+            "changed", a.stp_pre("x19", "x30", -0x20), a.stp("x20", "x21", 0x10), a.mov("x19", "x0"),
+            call("text"), null("x0", "all"),
+            a.mov("x1", "xzr"), call(STRING_TO_UPPER), a.mov("x20", "x0"),
+            a.movz("w8", 0), a.sub_w("w8", "w8", 1), a.str_w("w8", "x19", 0x80),  # the selected category, -1: ALL
+            lambda pc: a.adrp("x0", pc, QUOTE_LITERAL), a.add("x0", "x0", QUOTE_LITERAL & 0xFFF), call(RESOLVE_METADATA),
+            lambda pc: a.adrp("x0", pc, QUOTE_LITERAL), a.ldr("x0", "x0", QUOTE_LITERAL & 0xFFF),
+            a.mov("x1", "x20"), a.mov("x2", "x0"), a.mov("x3", "xzr"), call(STRING_CONCAT_3), a.mov("x20", "x0"),
+            a.mov("x0", "x19"), a.movz("w1", 0x7FFF), call("nth"), a.mov("w21", "w0"), go("draw"),
+            "all", a.ldr("x0", "x19", 0x48), *global_("x1", FILTER_ALL_KEY), a.mov("x2", "xzr"), call(LOCALIZE),
+            a.mov("x20", "x0"), a.ldr("x8", "x19", 0x68), a.ldr("w21", "x8", 0x18),
+            "draw", a.mov("x0", "x19"), call(FILTER_VIEW_FIELDS),
+            a.ldr("x0", "x0", 0x40), a.mov("x1", "x20"), a.ldr("w2", "x19", 0x80), a.lsr_w("w2", "w2", 31),
+            call(FILTER_ITEM_SET_DATA),
+            a.mov("x0", "x19"), call(FILTER_VIEW_FIELDS), a.ldr("x0", "x0", 0x48), a.mov("w1", "w21"), a.movz("w2", 1),
+            a.mov("x3", "xzr"),
+            a.ldp("x20", "x21", 0x10), a.ldp_post("x19", "x30", 0x20), lambda pc: a.b(pc, FILTER_LIST_SET_COUNT)],
+        UNUSED_PVP_MATCH_CACHE: [
+            # a row is drawn; ends with the load it replaces: x20 = the view, w19 = the row, then its category
+            "bind", a.stp_pre("x30", "xzr", -0x10), a.mov("x0", "x20"), a.mov("w1", "w19"), call("nth"), a.mov("w19", "w0"),
+            a.ldr("x22", "x20", 0x68), a.ldp_post("x30", "xzr", 0x10), a.RET,
+            # a row is tapped, instead of the handler's own end: x19 = the view, x1 = row << 32; [sp, #8] is free
+            "pick", a.mov("x0", "x19"), a.lsr_32("x1", "x1"), call("nth"), a.str_w("w0", "sp", 8),
+            a.movz("w2", 0), lambda pc: a.tbnz("w0", 31, pc, at["select"]),  # ALL: the text stays
+            a.mov("x0", "x19"), call("text"), a.movz("w2", 0), null("x0", "select"),
+            a.ldr("w8", "sp", 8), a.str_w("w8", "x19", 0x80),  # selected before `changed` draws
+            a.mov("x0", "x19"), call(FILTER_VIEW_FIELDS), *field("x0", "x0"), a.mov("x1", "xzr"), call(INPUT_SET_TEXT),
+            a.movz("w2", 1),  # the list is whole again: go to the category
+            "select", a.mov("x0", "x19"), a.ldr("w1", "sp", 8),
+            a.ldp("x29", "x30", 0x10), a.ldr("x19", "sp", 0), a.add("sp", "sp", 0x20), lambda pc: a.b(pc, FILTER_SELECT)],
+    }
+    code = {}
+    for host, items in parts.items():
+        code[host], names = _assembled(host, items)
+        at.update(names)
+    return code, at
+
+
+def _name_filter_patches() -> dict[str, list[Patch]]:
+    a, size = A64, 63
+    code, at = _name_filter_code()
+    return {
+        "name filter": [(host, items + [a.NOP] * (size - len(items)))
+                        for host, items in code.items()],
+        "name filter: window loaded": [(0x12BBFA0, [lambda pc: a.bl(pc, at["show"])])],
+        "name filter: window closed": [
+            (0x16DD12C, [lambda pc: a.b(pc, 0x16DD150)]),  # the same category and sort: filter all the same
+            (0x16DD168, [lambda pc: a.bl(pc, at["names"])])],  # was the sort
+        "name filter: row drawn": [(0x15776B4, [lambda pc: a.bl(pc, at["bind"])])],
+        "name filter: row tapped": [(0x1576E80, [lambda pc: a.b(pc, at["pick"])])],
+    }
+
+
+NAME_FILTER_PATCHES: dict[str, list[Patch]] = _name_filter_patches()
+
+
 @dataclass(frozen=True)
 class ClientBuild:
     """The game library patch sets for one client build (keyed by its ELF build-id in CLIENT_BUILDS)."""
@@ -519,12 +851,15 @@ class ClientBuild:
     publisher_services: dict[str, list[Patch]]
     squad_count: dict[str, list[Patch]]
     exchange_packs: dict[str, list[Patch]]
+    inbox_claim_all: dict[str, list[Patch]]
+    name_filter: dict[str, list[Patch]]
 
 
 CLIENT_BUILDS: dict[bytes, ClientBuild] = {
     V29_LIB_BUILD_ID: ClientBuild("v29.0 build 1587910", CLIENT_PATCHES, GUEST_LOGIN_PATCHES, AD_REWARD_PATCHES,
                                        RATE_PROMPT_PATCHES, STORE_TIMER_PATCHES, REDEEM_CODE_PATCHES,
-                                       PUBLISHER_SERVICE_PATCHES, SQUAD_COUNT_PATCHES, EXCHANGE_PACK_PATCHES),
+                                       PUBLISHER_SERVICE_PATCHES, SQUAD_COUNT_PATCHES, EXCHANGE_PACK_PATCHES,
+                                       INBOX_CLAIM_ALL_PATCHES, NAME_FILTER_PATCHES),
 }
 
 
@@ -1281,14 +1616,15 @@ def unity_services_edits(data: bytes) -> list[dict]:
 LIB_SETS = {"local_battles": "local_battles", "guest_login": "guest_login", "ad_rewards": "ad_rewards",
             "rate_prompt": "rate_prompt", "store_timers": "store_timers", "redeem_code": "redeem_code",
             "publisher_services": "publisher_services", "squad_count": "squad_count",
-            "exchange_packs": "exchange_packs"}
+            "exchange_packs": "exchange_packs", "inbox_claim_all": "inbox_claim_all", "name_filter": "name_filter"}
 LIB_TITLES = {"local_battles": "local multiplayer battles", "guest_login": "guest login (no sign-in popup)",
               "ad_rewards": "ad rewards (no rewarded video)", "rate_prompt": "rate-now prompt (never shown)",
               "store_timers": "store timers (store cards count down)",
               "redeem_code": "Settings' redeem code row (shown)",
               "publisher_services": "no waiting for the publisher's store services (catalog, products)",
               "squad_count": "squad count (a unit of two required categories)",
-              "exchange_packs": "exchange packs (bought from the details popup)"}
+              "exchange_packs": "exchange packs (bought from the details popup)",
+              "inbox_claim_all": "inbox CLAIM ALL button", "name_filter": "characters page name filter"}
 
 
 def edit(note: str, offset: int, original: bytes, new: bytes) -> dict:
@@ -1391,6 +1727,7 @@ def generate(apk: Path) -> dict:
         settings = z.read(UNITY_SETTINGS_ENTRY)
     rules["assets"] = {"unity_services": {"title": UNITY_SERVICES_TITLE,
                                           "files": {UNITY_SETTINGS_ENTRY: unity_services_edits(settings)}}}
+    rules["screens"] = json.loads(SCREENS.read_text(encoding="utf-8"))
     return rules
 
 

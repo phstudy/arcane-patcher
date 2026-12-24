@@ -51,6 +51,8 @@ Advanced (`build advanced offline|multi`): for people who know what they are doi
 - `--no-redeem-code`: keep the original behaviour (standard: Settings shows its REDEEM CODE row (the server takes the codes))
 - `--no-squad-count`: keep the original behaviour (standard: BATTLE opens on nodes that need two categories when a squad can be made (a unit of both categories counts for each))
 - `--no-exchange-packs`: keep the original behaviour (standard: a store pack an exchange sells (a tower exchange's spells pack) is bought from its details popup)
+- `--no-inbox-claim-all`: keep the original behaviour (standard: the inbox has a CLAIM ALL button: one tap claims every mail that still holds a reward)
+- `--no-name-filter`: keep the original behaviour (standard: the characters page's SELECT FILTER window has a search field: characters by name, or the category list narrowed to the text)
 - `--no-skip-consent`: keep the original behaviour (standard: answer the first-launch consent dialog without showing it)
 
 <!-- /products -->
@@ -232,6 +234,20 @@ store-rating popup; timed store cards count down; Settings shows its REDEEM CODE
 remote switch of a service that no longer answers (the server takes the codes); the first-launch consent dialog
 answers without being shown.
 
+Two of them add something the game never had, on a changed screen:
+
+- **CLAIM ALL in the inbox**: one tap claims every unexpired mail that still holds a reward. It deletes no mail, and a
+  second tap claims nothing. It needs a server that knows it (the offline app's own does; on an older server the
+  multiplayer app shows that server's error and nothing is claimed).
+- **A search field in the characters page's SELECT FILTER window**: type part of a name and close the window to see the
+  characters whose name has it. While you type, the category list below shrinks to the categories with that text, and its
+  first row shows the text instead of ALL; picking a category clears the text. The text stays while the page is open.
+  Spells, talismans and clubs keep their filter window as it was.
+
+Both screens are made during the build from the bundles of your own content set; the patch file holds only which parts to
+copy and the project's own additions (see The content set). A build with `--import-on-phone` has neither: its bundles are
+imported on the phone, as they are.
+
 No real money changes hands: the server refuses purchases with real money and offers packs that were once sold for
 real money for in-game gems instead.
 
@@ -329,7 +345,8 @@ with its listed size, and the English localization.
 
 In the APK the bundles are stored (not compressed: they are compressed already) under `assets/bundles/`, where the
 game loads the bundles that come with the app, with the set's bundle manifest as the list of them; the game loads
-every bundle from there and downloads and caches none. The other files (bundle list, gamedata, localization) are
+every bundle from there and downloads and caches none. The two changed screens (CLAIM ALL, the search field) take the
+place of the set's bundles of the same name, and `changed_bundles.json` tells the offline variant's server so. The other files (bundle list, gamedata, localization) are
 compressed under `assets/arcane_content/`: the offline variant's server reads the set from the installed APK, the
 multiplayer variant answers the game's other downloads from it, and the server you join only sends its changes to
 the gamedata (season times, its News page address). A build is at most 4 GiB (a larger APK's signature is not
@@ -417,6 +434,9 @@ What a patch file holds is made from:
   `rulesgen` refuses an APK whose set of packages with network calls (`NET_SDKS`), whose publisher SDK request
   methods or whose email verification calls (the request method and the email event method) differ from what the
   rules were checked with on a device;
+- `patchdata/screens.json`: how the build makes the changed screens from the player's bundles, written by the maintainer
+  tool `uv run --with unitypy python tools/build_screens.py ASSETS` (a content set's `assets/` folder) and copied into the
+  rules by `rulesgen`;
 - `patchdata/variants.json`, `patchdata/manifest/*.xml` (the components each variant adds to the manifest, with
   `{package}` and `{game_activity}` filled in at build time), `patchdata/runtime.json` (the offline runtime's pinned
   downloads), `patchdata/content.json` (the client release's name; the hashes of its content set are taken from the server

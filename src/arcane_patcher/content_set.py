@@ -20,6 +20,11 @@ anyway, so it changes nothing on the phone), and the CRC seed (CRC_SEED: the ser
 CRC, which spares the phone decompressing every bundle) written again in one form (sorted, only the listed bundles
 whose size matches). Anything else in the folder or zip is left out.
 
+Screens the build changes (screens.py) go in instead of the set's own bundles of the same name (ContentSet.replace), with
+CHANGED_BUNDLES, their rows in the form of the bundle list: the offline app's server checks the bundles it finds in the
+APK against its list, and takes these rows for them. The game itself loads the bundles shipped with the app without
+comparing them with a server's list (measured on the device), so the multiplayer app shows them on any server.
+
 The offline launcher hands the server the installed APK to read the set from (ARCANE_CONTENT_ZIP,
 ARCANE_CONTENT_ZIP_ROOT = CONTENT_ROOT, ARCANE_CONTENT_ZIP_BUNDLES = BUNDLE_ROOT): the server checks the bundles in place
 and keeps no copy. The multiplayer app's proxy answers the game's other downloads (localization, gamedata) from it.
@@ -57,6 +62,8 @@ IMPORT_MARKER = b"Larcane/content/DataImport;"
 # cannot read the set from the APK
 SERVER_MARKER = "ARCANE_CONTENT_ZIP_BUNDLES"
 SERVER_CONFIG = "src/arcane_server/config.py"
+CHANGED_BUNDLES = "changed_bundles.json"  # the rows of the bundles a build changed (ContentSet.replace)
+SERVER_CONTENT = "src/arcane_server/content.py"  # names CHANGED_BUNDLES in a server release that reads it
 FALLBACK_LANGUAGE = "English"
 CRC_SEED = "assets/.crc_seed.json"
 REQUIRED = ("asset_bundle_metadata.json", f"assets/{MANIFEST_BUNDLE}", "gamedata/gamedata-static.bin",
@@ -83,6 +90,7 @@ class ContentSet:
         self.path, self.client = Path(path), client
         self.localization_sha256 = localization_sha256  # the release's pins (None: every Loc file goes in)
         self._loc_ok: dict[str, bool] = {}
+        self._changed: dict[str, bytes] = {}  # files of the build's own, instead of the set's (replace)
         self.prefix = f"content/{client}/"
         self._zip: infile.InputZip | None = None
         self._file = None
@@ -135,6 +143,14 @@ class ContentSet:
         with self._opener(rel)() as f:
             return f.read()
 
+    def replace(self, bundles: dict[str, bytes]) -> None:
+        """Put these bundles into the APK instead of the set's own of the same name, and their rows (CHANGED_BUNDLES)."""
+        from arcane_patcher import screens
+
+        rows = [screens.row(name, data) for name, data in sorted(bundles.items())]
+        self._changed = {f"assets/{name}": data for name, data in bundles.items()}
+        self._changed[CHANGED_BUNDLES] = (json.dumps({"bundles": rows}, sort_keys=True) + "\n").encode()
+
     def _listed(self) -> list[str]:
         """The bundle names of the set's bundle list (empty when it is unreadable: problems() says so)."""
         try:
@@ -155,8 +171,11 @@ class ContentSet:
         """The set's own files (_own), bundles last (the small files first: the APK's central directory lists them
         early); the CRC seed in its one form (crc_seed)."""
         listed = set(self._listed())
-        for rel in sorted((r for r in self._entries if self._own(r, listed)),
+        for rel in sorted({r for r in self._entries if self._own(r, listed)} | self._changed.keys(),
                           key=lambda r: (r.startswith("assets/"), r)):
+            if (ours := self._changed.get(rel)) is not None:
+                yield Entry(rel, len(ours), lambda ours=ours: io.BytesIO(ours))
+                continue
             if rel == CRC_SEED:
                 seed = self.crc_seed(listed)
                 if seed is not None:
@@ -192,7 +211,8 @@ class ContentSet:
         for name, value in seed.items():
             rel = f"assets/{name}"
             if (name in listed and rel in self._entries and isinstance(value, list) and len(value) == 2
-                    and all(type(v) is int for v in value) and value[0] == self._size(rel)):
+                    and rel not in self._changed and all(type(v) is int for v in value)
+                    and value[0] == self._size(rel)):
                 out[name] = value
         return json.dumps(out, sort_keys=True, separators=(",", ":")).encode() if out else None
 
@@ -302,6 +322,14 @@ def launcher_supports(dex: bytes) -> bool:
 def import_supported(dex: bytes) -> bool:
     """The kit's launcher can import the content set on the phone (DataImport)."""
     return IMPORT_MARKER in dex
+
+
+def server_takes_changed(server_src: Path) -> bool:
+    """The server release reads CHANGED_BUNDLES (another would refuse the changed bundles in the APK)."""
+    try:
+        return CHANGED_BUNDLES in (Path(server_src) / SERVER_CONTENT).read_text(encoding="utf-8")
+    except OSError:
+        return False
 
 
 def server_supports(server_src: Path) -> bool:

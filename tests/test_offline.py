@@ -127,7 +127,8 @@ def test_offline_build_without_a_server_stops_before_building(tmp_path, monkeypa
         patch.patch(tmp_path / "game.apk", out, "offline", None, None, env={}, patch_file=patch_file,
                     content=tmp_path / "c.zip",
                     skip_consent=False, guest_login=False, ad_rewards=False, skip_rate_prompt=False,
-                    store_timers=False, redeem_code=False, squad_count=False, exchange_packs=False)
+                    store_timers=False, redeem_code=False, squad_count=False, exchange_packs=False,
+                    inbox_claim_all=False, name_filter=False)
     assert not out.parent.exists()
 
 

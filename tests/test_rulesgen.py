@@ -232,7 +232,7 @@ def test_real_v29_rules_apply_like_the_definitions(tmp_path):
     rules = json.loads((DATA / "rules" / f"{patch.elf_build_id(so).hex()}.json").read_text(encoding="utf-8"))
     build = rulesgen.CLIENT_BUILDS[rulesgen.V29_LIB_BUILD_ID]
     for lib in (("local_battles", "guest_login", "ad_rewards", "rate_prompt", "store_timers", "redeem_code",
-                 "squad_count", "exchange_packs"), (),
+                 "squad_count", "exchange_packs", "inbox_claim_all", "name_filter"), (),
                 ("guest_login", "rate_prompt")):
         expected = so
         for field, key in rulesgen.LIB_SETS.items():
@@ -295,6 +295,27 @@ def test_real_v29_exchange_pack_patch():
     assert so[0x18CEF54:0x18CEF58] == bytes.fromhex("15814539")  # ldrb w21, [x8, #0x160]
     out = rulesgen.apply_definitions(so, rulesgen.EXCHANGE_PACK_PATCHES)
     assert out[:0x18CEF44] == so[:0x18CEF44] and out[0x18CEF50:] == so[0x18CEF50:]
+
+
+@pytest.mark.parametrize("patches, room", [
+    (rulesgen.INBOX_CLAIM_ALL_PATCHES, {rulesgen.UNUSED_QUEST_CLAIM: 67, rulesgen.UNUSED_QUEST_CLAIM_ALL: 67}),
+    (rulesgen.NAME_FILTER_PATCHES, dict.fromkeys(rulesgen._name_filter_code()[0], 63))])
+def test_the_new_buttons_code_fits_where_nothing_else_is(patches, room):
+    """Synthetic: the code of a changed screen takes exactly the functions nothing calls, and besides them only single
+    instructions change (each a branch there); its own branches stay in that code or go to the client's."""
+    sites = {off: len(items) for ps in patches.values() for off, items in ps}
+    assert {off: n for off, n in sites.items() if n > 1} == room
+    out = rulesgen.apply_definitions(_synthetic_so(), patches)
+    word = lambda at: int.from_bytes(out[at:at + 4], "little")  # noqa: E731
+    hosts = [range(off, off + 4 * n, 4) for off, n in room.items()]
+    for off in set(sites) - set(room):
+        assert word(off) >> 26 in (0x05, 0x25), hex(off)  # b, bl
+        target = off + ((word(off) & 0x3FFFFFF ^ 0x2000000) - 0x2000000) * 4
+        assert any(target in h for h in hosts) or target == 0x16DD150  # past "nothing changed", in the same function
+    for host in hosts:
+        for at in host:
+            if word(at) & 0x7E000000 == 0x34000000 or word(at) & 0xFF000010 == 0x54000000:  # cbz / cbnz, b.cond
+                assert at + (((word(at) >> 5 & 0x7FFFF) ^ 0x40000) - 0x40000) * 4 in host
 
 
 @needs_apk
