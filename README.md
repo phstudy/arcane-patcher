@@ -236,9 +236,9 @@ answers without being shown.
 
 Two of them add something the game never had, on a changed screen:
 
-- **CLAIM ALL in the inbox**: one tap claims every unexpired mail that still holds a reward. It deletes no mail, and a
-  second tap claims nothing. It needs a server that knows it (the offline app's own does; on an older server the
-  multiplayer app shows that server's error and nothing is claimed).
+- **CLAIM ALL in the inbox**: one tap claims every unexpired mail that still holds a reward. From Arcane Server 0.16.11
+  on it then deletes every mail listed, with a reward or not. It needs a server that knows it (the offline app's own
+  does; on an older server the multiplayer app shows that server's error and nothing is claimed).
 - **A search field in the characters page's SELECT FILTER window**: type part of a name and close the window to see the
   characters whose name has it. While you type, the category list below shrinks to the categories with that text, and its
   first row shows the text instead of ALL; picking a category clears the text. The text stays while the page is open.
